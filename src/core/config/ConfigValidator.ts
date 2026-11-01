@@ -42,13 +42,21 @@ export class ConfigValidator {
         if (config.codeStyle) {
             if (config.codeStyle.enabled && config.codeStyle.quoteStyle) {
                 if (!ConfigTypes.isValidQuoteStyle(config.codeStyle.quoteStyle)) {
-                    errors.push(`Invalid quoteStyle: ${config.codeStyle.quoteStyle}. Must be ${ConfigTypes.getQuoteStyleOptions().map(s => `'${s}'`).join(" or ")}.`);
+                    errors.push(
+                        `Invalid quoteStyle: ${config.codeStyle.quoteStyle}. Must be ${ConfigTypes.getQuoteStyleOptions().map(s => `'${s}'`).join(
+                            " or ",
+                        )}.`,
+                    );
                 }
             }
 
             if (config.codeStyle.enabled && config.codeStyle.semicolons) {
                 if (!ConfigTypes.isValidSemicolonOption(config.codeStyle.semicolons)) {
-                    errors.push(`Invalid semicolons: ${config.codeStyle.semicolons}. Must be ${ConfigTypes.getSemicolonOptions().map(s => `'${s}'`).join(" or ")}.`);
+                    errors.push(
+                        `Invalid semicolons: ${config.codeStyle.semicolons}. Must be ${ConfigTypes.getSemicolonOptions().map(s => `'${s}'`).join(
+                            " or ",
+                        )}.`,
+                    );
                 }
             }
 
@@ -73,7 +81,11 @@ export class ConfigValidator {
                 const validGroups = ConfigTypes.getImportGroupOptions();
                 const invalidGroups = config.imports.groupOrder.filter(g => !validGroups.includes(g));
                 if (invalidGroups.length > 0) {
-                    errors.push(`Invalid group in groupOrder: ${invalidGroups.join(", ")}. Valid groups: ${validGroups.join(", ")}`);
+                    errors.push(
+                        `Invalid group in groupOrder: ${invalidGroups.join(", ")}. Valid groups: ${validGroups.join(
+                            ", ",
+                        )}`,
+                    );
                 }
             }
         }
@@ -134,7 +146,10 @@ export class ConfigValidator {
             }
 
             if (rule.allow !== undefined) {
-                const allowOk = Array.isArray(rule.allow) && rule.allow.length > 0 && rule.allow.every(p => typeof p === "string" && p.length > 0);
+                const allowOk = Array.isArray(rule.allow) && rule.allow.length > 0 && rule.allow.every(
+                    p => typeof p === "string" && p.length > 0,
+                );
+
                 if (!allowOk) {
                     errors.push(`Invalid restrictions.imports[${i}]: 'allow' must be a non-empty array of strings.`);
                 }
@@ -146,11 +161,15 @@ export class ConfigValidator {
                     : Array.isArray(entry.pattern) && entry.pattern.length > 0;
 
                 if (!patternOk) {
-                    errors.push(`Invalid restrictions.imports[${i}].forbid[${j}]: 'pattern' must be a non-empty string or array.`);
+                    errors.push(
+                        `Invalid restrictions.imports[${i}].forbid[${j}]: 'pattern' must be a non-empty string or array.`,
+                    );
                 }
 
                 if (typeof entry.message !== "string" || entry.message.length === 0) {
-                    errors.push(`Invalid restrictions.imports[${i}].forbid[${j}]: 'message' must be a non-empty string.`);
+                    errors.push(
+                        `Invalid restrictions.imports[${i}].forbid[${j}]: 'message' must be a non-empty string.`,
+                    );
                 }
             });
         });

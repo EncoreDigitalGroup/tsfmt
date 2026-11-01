@@ -18,7 +18,7 @@ export const laravelPreset: Partial<CoreConfig> = {
             "public/**",
             "resources/js/actions/**",
             "resources/js/routes/**",
-            "resources/js/wayfinder/**"
-        ]
-    }
+            "resources/js/wayfinder/**",
+        ],
+    },
 };

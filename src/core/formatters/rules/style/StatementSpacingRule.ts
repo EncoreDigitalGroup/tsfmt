@@ -74,7 +74,9 @@ export class StatementSpacingRule extends BaseFormattingRule {
         if (/^(export\s+)?(default\s+)?(abstract\s+)?(class|interface|enum|namespace)\b/.test(trimmed)
             || /^(export\s+)?(async\s+)?function\b/.test(trimmed)
             || /^(export\s+)?type\s+[\w$]/.test(trimmed)
-            || (opensBlock && /^(export\s+)?(public\s+|private\s+|protected\s+|static\s+|readonly\s+|async\s+|get\s+|set\s+|override\s+)*(constructor\b|[\w$]+\s*[<(])/.test(trimmed))) {
+            || (opensBlock && /^(export\s+)?(public\s+|private\s+|protected\s+|static\s+|readonly\s+|async\s+|get\s+|set\s+|override\s+)*(constructor\b|[\w$]+\s*[<(])/.test(
+                trimmed
+            ))) {
             return "major";
         }
 
@@ -369,7 +371,12 @@ export class StatementSpacingRule extends BaseFormattingRule {
             // Leave the interior of a multi-line JSX/template region or block comment untouched.
             // A line that only contains a single-line template still takes normal blank-line policy.
             if (continuesProtectedRegion(i) || insideBlockComment) {
-                StatementSpacingRule.trackBlockComment(trimmed, () => (insideBlockComment = true), () => (insideBlockComment = false));
+                StatementSpacingRule.trackBlockComment(
+                    trimmed,
+                    () => (insideBlockComment = true),
+                    () => (insideBlockComment = false)
+                );
+
                 result.push(line);
                 prevIndex = i;
                 droppedBlank = false;
@@ -379,12 +386,21 @@ export class StatementSpacingRule extends BaseFormattingRule {
             // A blank is emitted when policy requires one, or when policy leaves it optional and the
             // source already had one there (a boundary the author chose that must not be normalized).
             const wantsBlank = prevIndex >= 0 && StatementSpacingRule.wantsBlankBefore(lines[prevIndex], line);
-            const keepsOptionalBlank = prevIndex >= 0 && droppedBlank && StatementSpacingRule.blankOptionalHere(lines[prevIndex], line);
+            const keepsOptionalBlank = prevIndex >= 0 && droppedBlank && StatementSpacingRule.blankOptionalHere(
+                lines[prevIndex],
+                line
+            );
+
             if ((wantsBlank || keepsOptionalBlank) && result.length > 0) {
                 result.push("");
             }
 
-            StatementSpacingRule.trackBlockComment(trimmed, () => (insideBlockComment = true), () => (insideBlockComment = false));
+            StatementSpacingRule.trackBlockComment(
+                trimmed,
+                () => (insideBlockComment = true),
+                () => (insideBlockComment = false)
+            );
+
             result.push(line);
             prevIndex = i;
             droppedBlank = false;

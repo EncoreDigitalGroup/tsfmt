@@ -169,7 +169,9 @@ export interface Alpha {
             // The copyright header is not duplicated, and the enum's doc comment did not stay behind
             // at the top of the file (it must sit with the enum, after the interface).
             expect(result.split("Copyright (c) 2026").length - 1).toBe(1);
-            expect(result.indexOf("/** Doc for Zebra enum. */")).toBeGreaterThan(result.indexOf("export interface Alpha"));
+            expect(result.indexOf("/** Doc for Zebra enum. */")).toBeGreaterThan(
+                result.indexOf("export interface Alpha"),
+            );
 
             // Re-formatting is a no-op.
             expect(run(result, "file.ts", defaultConfig())).toBe(result);

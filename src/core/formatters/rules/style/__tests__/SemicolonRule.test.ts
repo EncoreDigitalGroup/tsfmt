@@ -76,5 +76,79 @@ describe("SemicolonRule", () => {
             expect(result).not.toContain("{value;}");
             expect(result).not.toContain("<div>;");
         });
+
+        it("adds semicolons only between supported type members", () => {
+            const input = [
+                "type Values = {",
+                "    value: string",
+                "    method(value: string): number",
+                "    (value: string): number",
+                "    new (value: string): Values",
+                "}",
+                "interface Empty {}",
+            ].join("\n");
+
+            const config = {codeStyle: {enabled: true, semicolons: "always"}} as CoreConfig;
+            const result = run(input, "test.ts", config);
+
+            expect(result).toBe([
+                "type Values = {",
+                "    value: string;",
+                "    method(value: string): number;",
+                "    (value: string): number;",
+                "    new (value: string): Values",
+                "};",
+                "interface Empty {}",
+            ].join("\n"));
+        });
+
+        it("does not add a trailing semicolon to the final inline type member", () => {
+            const input = 'type Build = { allPlatforms: boolean; kind: "compile" }';
+            const config = {codeStyle: {enabled: true, semicolons: "always"}} as CoreConfig;
+
+            expect(run(input, "test.ts", config)).toBe('type Build = { allPlatforms: boolean; kind: "compile" };');
+        });
+
+        it("removes only terminal type-member semicolons when semicolons is 'never'", () => {
+            const input = [
+                "type Values = {",
+                "    value: string;",
+                "    method(value: string): number;",
+                "    (value: string): number;",
+                "    new (value: string): Values;",
+                "};",
+            ].join("\n");
+
+            const config = {codeStyle: {enabled: true, semicolons: "never"}} as CoreConfig;
+            const result = run(input, "test.ts", config);
+
+            expect(result).toBe([
+                "type Values = {",
+                "    value: string",
+                "    method(value: string): number",
+                "    (value: string): number",
+                "    new (value: string): Values",
+                "}",
+            ].join("\n"));
+        });
+
+        it("leaves JSX expression containers unchanged while formatting their return statement", () => {
+            const input = [
+                "function Component() {",
+                "    return <div>{value}</div>",
+                "}",
+            ].join("\n");
+
+            const config = {codeStyle: {enabled: true, semicolons: "always"}} as CoreConfig;
+            const result = run(input, "test.tsx", config);
+
+            expect(result).toBe([
+                "function Component() {",
+                "    return <div>{value}</div>;",
+                "}",
+            ].join("\n"));
+
+            expect(result).not.toContain("{value;}");
+        });
     });
 });

@@ -26,7 +26,11 @@ export function createTempDirs(): { makeTempDir: (prefix: string) => string; cle
     };
 }
 
-export async function runCli(cwd: string, args: string[] = []): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+export async function runCli(cwd: string, args: string[] = []): Promise<{
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+}> {
     const proc = Bun.spawn(["bun", cliPath, ...args], {
         cwd,
         stdout: "pipe",

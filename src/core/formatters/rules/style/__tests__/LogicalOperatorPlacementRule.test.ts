@@ -26,14 +26,14 @@ describe("LogicalOperatorPlacementRule", () => {
                 "        if (ts.isPropertyDeclaration(member) ||",
                 "            ts.isMethodDeclaration(member) ||",
                 "            ts.isGetAccessorDeclaration(member) ||",
-                "            ts.isSetAccessorDeclaration(member)) {"
+                "            ts.isSetAccessorDeclaration(member)) {",
             ].join("\n");
 
             const expected = [
                 "        if (ts.isPropertyDeclaration(member)",
                 "            || ts.isMethodDeclaration(member)",
                 "            || ts.isGetAccessorDeclaration(member)",
-                "            || ts.isSetAccessorDeclaration(member)) {"
+                "            || ts.isSetAccessorDeclaration(member)) {",
             ].join("\n");
 
             expect(run(input, "test.ts")).toBe(expected);
@@ -43,7 +43,7 @@ describe("LogicalOperatorPlacementRule", () => {
             const input = [
                 "if (a ||",
                 "",
-                "    b) {"
+                "    b) {",
             ].join("\n");
 
             // Blank removed, operators lead, then the short two-operand condition collapses to one line.
@@ -53,7 +53,7 @@ describe("LogicalOperatorPlacementRule", () => {
         it("collapses a short two-operand wrapped condition onto one line", () => {
             const input = [
                 '            if (line.includes("Container.extractGenericTypeName")',
-                '                || line.includes("Container.resolve")) {'
+                '                || line.includes("Container.resolve")) {',
             ].join("\n");
 
             const expected =
@@ -64,7 +64,7 @@ describe("LogicalOperatorPlacementRule", () => {
         it("keeps a long two-operand condition wrapped (exceeds the length knob)", () => {
             const input = [
                 '            if (line.includes("Container.extractGenericTypeNameForRegistration")',
-                '                || line.includes("Container.singleton")) {'
+                '                || line.includes("Container.singleton")) {',
             ].join("\n");
 
             // Collapsed this would exceed the internal length knob, so it stays wrapped with leading ops.
@@ -75,7 +75,7 @@ describe("LogicalOperatorPlacementRule", () => {
             const input = [
                 "if (a",
                 "    || b",
-                "    || c) {"
+                "    || c) {",
             ].join("\n");
 
             expect(run(input, "test.ts")).toBe(input);

@@ -67,7 +67,10 @@ describe("RestrictionChecker", () => {
         const rules: ImportRestrictionRule[] = [
             {
                 files: ["app_modules/UIKit/resources/**/*.ts"],
-                forbid: [{pattern: ["app_modules/Other/**", "**/app_modules/Other/**"], message: "No cross-module imports."}],
+                forbid: [{
+                    pattern: ["app_modules/Other/**", "**/app_modules/Other/**"],
+                    message: "No cross-module imports.",
+                }],
             },
         ];
 

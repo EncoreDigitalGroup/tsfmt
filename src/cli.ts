@@ -105,8 +105,18 @@ async function formatDirectory(
     console.info(`Formatting ${files.length} files...`);
 
     const results = parallel && files.length >= MINIMUM_PARALLEL_FILES
-        ? await formatFilesInParallel(files, config, dryRun, file => console.log(`Formatting: ${path.relative(targetDir, file)}`))
-        : await formatFilesSerially(files, pipeline, dryRun, file => console.log(`Formatting: ${path.relative(targetDir, file)}`));
+        ? await formatFilesInParallel(
+            files,
+            config,
+            dryRun,
+            file => console.log(`Formatting: ${path.relative(targetDir, file)}`),
+        )
+        : await formatFilesSerially(
+                files,
+                pipeline,
+                dryRun,
+                file => console.log(`Formatting: ${path.relative(targetDir, file)}`),
+            );
 
     let formattedCount = 0;
 
@@ -151,7 +161,9 @@ function runRestrictionGate(files: string[], config: CoreConfig, configDir: stri
     const violations = new RestrictionChecker(rules, configDir).check(files);
     if (violations.length > 0) {
         for (const v of violations) {
-            console.error(`${path.relative(configDir, v.filePath)}:${v.line}:${v.column}  ${v.message}  (imports "${v.specifier}")`);
+            console.error(
+                `${path.relative(configDir, v.filePath)}:${v.line}:${v.column}  ${v.message}  (imports "${v.specifier}")`,
+            );
         }
 
         console.error(`${violations.length} restriction violation(s). Formatting skipped — fix these first.`);

@@ -49,7 +49,7 @@ export class ConfigDefaults {
             options: {
                 fileExtension: ".ts",
                 indexFileName: "index.ts",
-                recursive: true
+                recursive: true,
             },
             updateMainIndex: true,
         };
@@ -137,7 +137,7 @@ export class ConfigDefaults {
             FormatterOrder.CodeStyle,
             FormatterOrder.ImportOrganization,
             FormatterOrder.ASTTransformation,
-            FormatterOrder.Spacing
+            FormatterOrder.Spacing,
         ];
     }
 

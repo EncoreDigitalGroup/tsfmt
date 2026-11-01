@@ -212,7 +212,10 @@ export class ImportOrganizationRule extends BaseFormattingRule {
                 }
 
                 emitted.add(key);
-                result.push({...info, mergedText: mergedByKey.get(key)});
+                result.push({
+                    ...info,
+                    mergedText: mergedByKey.get(key),
+                });
             } else {
                 result.push(info);
             }

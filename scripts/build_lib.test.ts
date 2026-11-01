@@ -101,7 +101,7 @@ describe("stageScopedPackages", () => {
         };
 
         await expect(stageScopedPackages([spec], "1.2.3")).rejects.toThrow(
-            /Missing compiled binary for linux-arm64-musl/,
+            /Missing compiled binary for linux-arm64-musl/
         );
     });
 });
@@ -256,13 +256,13 @@ describe("publishCwd", () => {
 describe("npmPackumentUrl", () => {
     it("builds a registry URL for the root package", () => {
         expect(npmPackumentUrl("tsfmt", "0.3.0-alpha3")).toBe(
-            "https://registry.npmjs.org/tsfmt/0.3.0-alpha3",
+            "https://registry.npmjs.org/tsfmt/0.3.0-alpha3"
         );
     });
 
     it("percent-encodes a scoped package name", () => {
         expect(npmPackumentUrl("@tsfmt/linux-x64", "0.3.0-alpha3")).toBe(
-            "https://registry.npmjs.org/%40tsfmt%2Flinux-x64/0.3.0-alpha3",
+            "https://registry.npmjs.org/%40tsfmt%2Flinux-x64/0.3.0-alpha3"
         );
     });
 });
@@ -299,7 +299,7 @@ describe("classifyPublishAttempt", () => {
 
     it("treats a failed publish as already-published when the version is now on npm", async () => {
         expect(await classifyPublishAttempt("@tsfmt/linux-x64", "1.0.0", 1, async () => true)).toBe(
-            "already-published",
+            "already-published"
         );
     });
 
@@ -334,7 +334,7 @@ describe("stampVersion", () => {
 
             expect(root.version).toBe("9.9.9");
             expect(root.optionalDependencies).toEqual(
-                Object.fromEntries(platforms.map((p) => [scopedPackageName(p.key), "9.9.9"])),
+                Object.fromEntries(platforms.map((p) => [scopedPackageName(p.key), "9.9.9"]))
             );
 
             const manifest = await Bun.file(stagedManifestPath).json() as { version: string };

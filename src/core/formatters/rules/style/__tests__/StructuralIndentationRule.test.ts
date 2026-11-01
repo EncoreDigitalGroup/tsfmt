@@ -662,6 +662,42 @@ describe("StructuralIndentationRule", () => {
             expect(result).toBe(input);
         });
 
+        it("indents multiline JSX attributes and nested callback JSX from AST structure", () => {
+            const input = [
+                "function Component() {",
+                "  return (",
+                "    <Field",
+                "    label=\"Company\"",
+                "    render={(item) => (",
+                "    <Stack",
+                "    direction=\"row\"",
+                "    spacing={2}",
+                "    />",
+                "    )}",
+                "    />",
+                "  );",
+                "}"
+            ].join("\n");
+
+            const expected = [
+                "function Component() {",
+                "    return (",
+                "        <Field",
+                "            label=\"Company\"",
+                "            render={(item) => (",
+                "                <Stack",
+                "                    direction=\"row\"",
+                "                    spacing={2}",
+                "                />",
+                "    )}",
+                "        />",
+                "    );",
+                "}"
+            ].join("\n");
+
+            expect(run(input, "test.tsx")).toBe(expected);
+        });
+
         it("does not corrupt indentation around an apostrophe inside JSX text (the string-literal tokenizer bug)", () => {
             // Pre-migration, the tokenizer's naive string-literal scanner treated the apostrophe in
             // "It's" as opening a string literal and consumed characters — including real brackets —

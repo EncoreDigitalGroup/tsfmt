@@ -5,6 +5,8 @@
 import {Node, SyntaxKind} from "ts-morph";
 import {BaseFormattingRule} from "../../BaseFormattingRule";
 import {FormatContext} from "../../FormatContext";
+import {getProtectedRanges, overlapsProtectedEdit} from "../../ProtectedRanges";
+import {selectTerminalSemicolonChange, TerminalSeparatorChange} from "../../TerminalSeparator";
 
 // Declarations that end in a closing brace and must never carry a trailing semicolon.
 const BRACE_DECLARATION_KINDS = new Set<SyntaxKind>([
@@ -14,7 +16,7 @@ const BRACE_DECLARATION_KINDS = new Set<SyntaxKind>([
 ]);
 
 /** Adds or removes semicolons based on configuration using the shared AST */
-const STATEMENT_KINDS = new Set<SyntaxKind>([
+const TERMINAL_SEMICOLON_KINDS = new Set<SyntaxKind>([
     SyntaxKind.VariableStatement,
     SyntaxKind.ExpressionStatement,
     SyntaxKind.ReturnStatement,
@@ -24,10 +26,26 @@ const STATEMENT_KINDS = new Set<SyntaxKind>([
     SyntaxKind.ImportDeclaration,
     SyntaxKind.ExportDeclaration,
     SyntaxKind.TypeAliasDeclaration,
+    SyntaxKind.PropertySignature,
+    SyntaxKind.MethodSignature,
+    SyntaxKind.CallSignature,
+    SyntaxKind.ConstructSignature,
 ]);
 
 export class SemicolonRule extends BaseFormattingRule {
     readonly name = "SemicolonRule";
+
+    private isFinalTypeMember(node: Node): boolean {
+        const parent = node.getParentIfKind(SyntaxKind.TypeLiteral)
+            ?? node.getParentIfKind(SyntaxKind.InterfaceDeclaration);
+
+        if (!parent) {
+            return false;
+        }
+
+        const members = parent.getMembers();
+        return members[members.length - 1]?.getEnd() === node.getEnd();
+    }
 
     override applyToContext(context: FormatContext): void {
         const config = this.getCodeStyleConfig();
@@ -35,26 +53,31 @@ export class SemicolonRule extends BaseFormattingRule {
             return;
         }
 
-        const changes: Array<{ pos: number; type: "add" | "remove" }> = [];
-        const fullText = context.sourceFile.getFullText();
+        const semicolonMode = config.semicolons;
+        const original = context.getText();
+        const protectedRanges = getProtectedRanges(context);
+        const changes = new Map<number, TerminalSeparatorChange>();
         const visit = (node: Node) => {
             const kind = node.getKind();
-            if (STATEMENT_KINDS.has(kind)) {
-                const nodeEnd = node.getEnd();
-                const hasSemicolon = fullText[nodeEnd - 1] === ";";
-                if (config.semicolons === "always" && !hasSemicolon) {
-                    changes.push({pos: nodeEnd, type: "add"});
-                } else if (config.semicolons === "never" && hasSemicolon) {
-                    changes.push({pos: nodeEnd - 1, type: "remove"});
+            if (TERMINAL_SEMICOLON_KINDS.has(kind)) {
+                const change = semicolonMode === "always" && this.isFinalTypeMember(node)
+                    ? undefined
+                    : selectTerminalSemicolonChange(node, original, semicolonMode);
+
+                if (change && !overlapsProtectedEdit(change.pos, change.end, protectedRanges)) {
+                    changes.set(change.pos, change);
                 }
             }
 
             // Remove incorrect semicolons from interfaces, classes, and enums
             if (BRACE_DECLARATION_KINDS.has(kind)) {
                 const nodeEnd = node.getEnd();
-                const hasSemicolon = fullText[nodeEnd] === ";";
+                const hasSemicolon = original[nodeEnd] === ";";
                 if (hasSemicolon) {
-                    changes.push({pos: nodeEnd, type: "remove"});
+                    const change = {pos: nodeEnd, type: "remove" as const, end: nodeEnd + 1};
+                    if (!overlapsProtectedEdit(change.pos, change.end, protectedRanges)) {
+                        changes.set(change.pos, change);
+                    }
                 }
             }
 
@@ -63,15 +86,24 @@ export class SemicolonRule extends BaseFormattingRule {
 
         visit(context.sourceFile);
 
-        // Apply changes from end to start so earlier positions stay valid.
-        changes.sort((a, b) => b.pos - a.pos);
+        if (changes.size === 0) {
+            return;
+        }
 
-        for (const change of changes) {
-            if (change.type === "add") {
-                context.sourceFile.insertText(change.pos, ";");
-            } else {
-                context.sourceFile.removeText(change.pos, change.pos + 1);
-            }
+        const proposed = [...changes.values()]
+            .sort((a, b) => b.pos - a.pos)
+            .reduce((text, change) => change.type === "add"
+                ? text.slice(0, change.pos) + ";" + text.slice(change.pos)
+                : text.slice(0, change.pos) + text.slice(change.end), original);
+
+        if (proposed === original) {
+            return;
+        }
+
+        context.sourceFile.replaceWithText(proposed);
+
+        if (context.project.getProgram().getSyntacticDiagnostics(context.sourceFile).length > 0) {
+            context.sourceFile.replaceWithText(original);
         }
     }
 }

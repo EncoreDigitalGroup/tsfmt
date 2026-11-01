@@ -75,6 +75,12 @@ describe("FormatterPipeline", () => {
             const formatters = pipeline.getRulesAtOrder(FormatterOrder.CodeStyle);
             expect(formatters.length).toBeGreaterThan(0);
             expect(formatters[0].name).toBe("QuoteStyleRule");
+            expect(formatters.map(formatter => formatter.name).indexOf("TrailingCommaRule"))
+                .toBe(formatters.map(formatter => formatter.name).indexOf("BracketSpacingRule") + 1);
+            expect(formatters.map(formatter => formatter.name).indexOf("JsxLayoutRule"))
+                .toBe(formatters.map(formatter => formatter.name).indexOf("ReadableLayoutRule") + 1);
+            expect(formatters.map(formatter => formatter.name).indexOf("StructuralIndentationRule"))
+                .toBe(formatters.map(formatter => formatter.name).indexOf("JsxLayoutRule") + 1);
         });
 
         it("should initialize ImportOrganizer when enabled", () => {
@@ -141,7 +147,7 @@ describe("FormatterPipeline", () => {
             const config: CoreConfig = {
                 ...ConfigDefaults.getDefaultConfig(),
                 indexGeneration: {enabled: false},
-                codeStyle: ConfigDefaults.getDefaultCodeStyleConfig(),
+                codeStyle: {...ConfigDefaults.getDefaultCodeStyleConfig(), lineWidth: 200},
                 imports: {enabled: false},
                 sorting: {enabled: false},
                 spacing: {enabled: false},
@@ -167,10 +173,94 @@ describe("FormatterPipeline", () => {
                 "        default:",
                 "            showUsage();",
                 "    }",
-                "}"
+                "}",
             ].join("\n");
 
             expect(await formatCodeStyleSource(source)).toBe(source);
+        });
+
+        it("combines terminal separators with readable TypeScript layout", async () => {
+            const source = "type PageProps = {id?: number; auth: { id: number } | null; tenant: { id: number } | null; organization: { id: number } | null};\nconst values: Values = {name: \"\", website: \"\", emailDomain: \"\", crmTypeId: null, crmClassificationId: null, companyOwnerId: null, leadSourceId: null, lifecycleStageId: null, dqReasonId: null, keyCompany: false, keyReasonId: null};";
+            await fs.writeFile(testFilePath, source, "utf-8");
+
+            const config: CoreConfig = {
+                ...ConfigDefaults.getDefaultConfig(),
+                indexGeneration: {enabled: false},
+                codeStyle: {...ConfigDefaults.getDefaultCodeStyleConfig(), lineWidth: 120},
+                imports: {enabled: false},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+            };
+
+            const container = new Container();
+            ServiceRegistration.registerServices(container, config);
+
+            const pipeline = new FormatterPipeline(config, container);
+            const first = await pipeline.formatFile(testFilePath, true);
+            const firstSource = first.currentSource;
+            await fs.writeFile(testFilePath, firstSource, "utf-8");
+
+            const second = await pipeline.formatFile(testFilePath, true);
+
+            expect(firstSource).toContain("type PageProps = {\n    id?: number;");
+            expect(firstSource).toContain("const values: Values = {\n    name: \"\",");
+            expect(second.currentSource).toBe(firstSource);
+        });
+
+        it("combines readable TypeScript and JSX layout in the full pipeline", async () => {
+            const tsxFilePath = path.join(tempDir, "readable.tsx");
+            const source = [
+                "const values = {first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10};",
+                "function Component() {",
+                "return <Stack><Field name=\"id\"/><Button onClick={() => save()}/></Stack>;",
+                "}",
+            ].join("\n");
+
+            await fs.writeFile(tsxFilePath, source, "utf-8");
+
+            const config: CoreConfig = {
+                ...ConfigDefaults.getDefaultConfig(),
+                indexGeneration: {enabled: false},
+                codeStyle: {...ConfigDefaults.getDefaultCodeStyleConfig(), lineWidth: 120},
+                imports: {enabled: false},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+            };
+
+            const container = new Container();
+            ServiceRegistration.registerServices(container, config);
+
+            const pipeline = new FormatterPipeline(config, container);
+            const first = await pipeline.formatFile(tsxFilePath, true);
+            const second = await pipeline.formatFile(tsxFilePath, true);
+
+            expect(first.currentSource).toBe([
+                "const values = {",
+                "    first: 1,",
+                "    second: 2,",
+                "    third: 3,",
+                "    fourth: 4,",
+                "    fifth: 5,",
+                "    sixth: 6,",
+                "    seventh: 7,",
+                "    eighth: 8,",
+                "    ninth: 9,",
+                "    tenth: 10,",
+                "};",
+                "",
+                "function Component() {",
+                "    return (",
+                "        <Stack>",
+                "            <Field name=\"id\"/>",
+                "            <Button",
+                "                onClick={() => save()}",
+                "            />",
+                "        </Stack>",
+                "    );",
+                "}",
+            ].join("\n"));
+
+            expect(second.currentSource).toBe(first.currentSource);
         });
 
         it("preserves a nested ternary branch indentation", async () => {
@@ -179,7 +269,7 @@ describe("FormatterPipeline", () => {
                 "    ? \"synchronizing configuration and skills…\"",
                 "    : name === \"desktop_background\"",
                 "        ? \"synchronizing desktop background…\"",
-                "        : null;"
+                "        : null;",
             ].join("\n");
 
             expect(await formatCodeStyleSource(source)).toBe(source);
@@ -189,7 +279,7 @@ describe("FormatterPipeline", () => {
             const source = [
                 "const displayedCharge = uiPct === \"\"",
                 "    ? `${pctColor(pct)}[${chargeBar(pct)}] ${pct}% gauge${cReset}`",
-                "    : `${pctColor(pct)}[${chargeBar(pct)}] ${pct}% UI${cReset} (${rawPct}% gauge${calibrationDelta === \"\" ? \"\" : `, ${calibrationDelta}% calibrated`})`;"
+                "    : `${pctColor(pct)}[${chargeBar(pct)}] ${pct}% UI${cReset} (${rawPct}% gauge${calibrationDelta === \"\" ? \"\" : `, ${calibrationDelta}% calibrated`})`;",
             ].join("\n");
 
             expect(await formatCodeStyleSource(source)).toBe(source);
@@ -204,7 +294,7 @@ describe("FormatterPipeline", () => {
                 "    && modeArg !== \"--migrate\"",
                 ") {",
                 "    showUsage();",
-                "}"
+                "}",
             ].join("\n");
 
             expect(await formatCodeStyleSource(source)).toBe(source);
@@ -217,7 +307,7 @@ describe("FormatterPipeline", () => {
                 "// Tools",
                 "// -------------------------------------------------------------------------",
                 "    tools: [],",
-                "};"
+                "};",
             ].join("\n");
 
             expect(await formatCodeStyleSource(source)).toBe(source);
@@ -413,7 +503,7 @@ describe("FormatterPipeline", () => {
                 "* Copyright notice",
                 "* tsfmt-ignore",
                 "*/",
-                "const foo = 'single quotes';"
+                "const foo = 'single quotes';",
             ].join("\n");
 
             await fs.writeFile(testFilePath, source, "utf-8");

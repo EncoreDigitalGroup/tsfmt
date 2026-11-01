@@ -25,7 +25,7 @@ export class JsxSelfClosingRule extends BaseFormattingRule {
 
         const wantSpace = config.jsxSelfClosingSpace;
         const fullText = context.sourceFile.getFullText();
-        const changes: Array<{ pos: number; type: "add" | "remove" }> = [];
+        const changes: Array<{ pos: number; type: "add" | "remove"; }> = [];
         const visit = (node: Node) => {
             if (node.getKind() === SyntaxKind.JsxSelfClosingElement) {
                 // The element's own `/>` is always the final two characters of its text; any nested

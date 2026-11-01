@@ -13,7 +13,7 @@ describe("ConfigDefaults", () => {
                 "node_modules/**",
                 "dist/**",
                 "vendor/**",
-                "bin/**"
+                "bin/**",
             ]);
         });
 
@@ -169,7 +169,7 @@ describe("ConfigDefaults", () => {
                     FormatterOrder.CodeStyle,
                     FormatterOrder.ImportOrganization,
                     FormatterOrder.ASTTransformation,
-                    FormatterOrder.Spacing
+                    FormatterOrder.Spacing,
                 ]);
 
                 expect(order).toHaveLength(4);

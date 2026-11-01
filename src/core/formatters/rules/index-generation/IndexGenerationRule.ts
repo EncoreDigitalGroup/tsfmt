@@ -15,7 +15,7 @@ export class IndexGenerationRule extends BaseFormattingRule {
     private readonly defaultOptions: IndexGenerationOptions = {
         fileExtension: ".ts",
         indexFileName: "index.ts",
-        recursive: true
+        recursive: true,
     };
 
     private findProjectRoot(fromPath: string): string | null {

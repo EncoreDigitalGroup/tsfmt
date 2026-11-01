@@ -116,7 +116,10 @@ export async function formatFilesInParallel(
 
         await Promise.all(workers.map(worker => initWorker(worker, config)));
 
-        const workerResults = await Promise.all(workers.map(worker => formatWorkerFiles(worker, filesToFormat, dryRun, onFileStart)));
+        const workerResults = await Promise.all(
+            workers.map(worker => formatWorkerFiles(worker, filesToFormat, dryRun, onFileStart)),
+        );
+
         return workerResults.flat();
     } finally {
         for (const worker of workers) {

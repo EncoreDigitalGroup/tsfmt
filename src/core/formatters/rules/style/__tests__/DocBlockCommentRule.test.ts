@@ -30,13 +30,13 @@ describe("DocBlockCommentRule", () => {
                 bracketSpacing: true,
                 indentation: {
                     type: "spaces",
-                    size: 4
+                    size: 4,
                 },
                 blockSpacing: true,
                 docBlockComments: {
-                    consolidateSingleLine: true
-                }
-            }
+                    consolidateSingleLine: true,
+                },
+            },
         } as CoreConfig;
 
         container.singleton<CoreConfig>(config);

@@ -141,7 +141,10 @@ export class FileDeclarationSortingRule extends BaseFormattingRule {
             .filter(declaration => this.isConstantDeclaration(declaration.node))
             .sort((a, b) => a.originalIndex! - b.originalIndex!);
 
-        const variablesAndDeclarations = declarations.filter(declaration => !this.isConstantDeclaration(declaration.node));
+        const variablesAndDeclarations = declarations.filter(
+            declaration => !this.isConstantDeclaration(declaration.node),
+        );
+
         return [...constants, ...this.sortFileDeclarations(variablesAndDeclarations)];
     }
 
@@ -196,7 +199,10 @@ export class FileDeclarationSortingRule extends BaseFormattingRule {
                 return text;
             }
 
-            const separator = StatementSpacingRule.wantsBlankBetweenBlocks(declarationTexts[index - 1], text) ? "\n\n" : "\n";
+            const separator = StatementSpacingRule.wantsBlankBetweenBlocks(declarationTexts[index - 1], text)
+                ? "\n\n"
+                : "\n";
+
             return body + separator + text;
         }, "");
     }

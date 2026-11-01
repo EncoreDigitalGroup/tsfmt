@@ -46,7 +46,7 @@ export class FormatterPipeline {
 
     constructor(
         private readonly config: CoreConfig,
-        private readonly container: Container
+        private readonly container: Container,
     ) {
         this.formatterOrder = config.formatterOrder || [
             FormatterOrder.CodeStyle,
@@ -279,6 +279,9 @@ export class FormatterPipeline {
             this.addRuleByName("QuoteStyleRule", FormatterOrder.CodeStyle);
             this.addRuleByName("SemicolonRule", FormatterOrder.CodeStyle);
             this.addRuleByName("BracketSpacingRule", FormatterOrder.CodeStyle);
+            this.addRuleByName("TrailingCommaRule", FormatterOrder.CodeStyle);
+            this.addRuleByName("ReadableLayoutRule", FormatterOrder.CodeStyle);
+            this.addRuleByName("JsxLayoutRule", FormatterOrder.CodeStyle);
             this.addRuleByName("StructuralIndentationRule", FormatterOrder.CodeStyle);
             this.addRuleByName("LogicalOperatorPlacementRule", FormatterOrder.CodeStyle);
             this.addRuleByName("BlockSpacingRule", FormatterOrder.CodeStyle);

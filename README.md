@@ -11,7 +11,7 @@ after it's reformatted.
 
 ## What tsfmt does for you
 
-- **One consistent style, no debates.** Double quotes, semicolons, 4-space indentation, a 120-character line width, and trailing commas — applied the same way in every
+- **One consistent style, no debates.** Double quotes, semicolons, 4-space indentation, a 120-character layout guide, and trailing commas — applied the same way in every
   file, so code review stops arguing about formatting.
 - **Tidy imports, automatically.** Imports are grouped (external, internal, relative), sorted, merged when they come from the same module, and stripped when they're
   unused. Side-effect imports like `import "./styles.css"` are kept.
@@ -161,15 +161,29 @@ Every option has a sensible default — you only set what you want to change. De
 |-----------------------|--------------------------------|------------|------------------------------------------------------------|
 | `enabled`             | boolean                        | `true`     | Run code-style formatting at all                           |
 | `quoteStyle`          | `"single"` \| `"double"`       | `"double"` | Quote character for string literals                        |
-| `semicolons`          | `"always"` \| `"never"`        | `"always"` | Whether statements end with a semicolon                    |
+| `semicolons`          | `"always"` \| `"never"`        | `"always"` | Whether statements and supported type members end with `;` |
 | `bracketSpacing`      | boolean                        | `false`    | Spaces inside object literals — `{ a: 1 }` vs `{a: 1}`     |
 | `typeBracketSpacing`  | boolean                        | `true`     | Spaces inside object type literals — `{ a: string }`       |
 | `indentStyle`         | `"space"` \| `"tab"`           | `"space"`  | Indent with spaces or tabs                                 |
 | `indentWidth`         | number                         | `4`        | Number of spaces per indent level                          |
-| `lineWidth`           | number                         | `120`      | Maximum line width                                         |
-| `trailingCommas`      | `"none"` \| `"es5"` \| `"all"` | `"all"`    | Where to add trailing commas                               |
+| `lineWidth`           | number                         | `120`      | Guide for supported layout decisions; not a hard source-width limit |
+| `trailingCommas`      | `"none"` \| `"es5"` \| `"all"` | `"all"`    | Final commas in supported multiline lists                  |
 | `arrowParens`         | `"always"` \| `"avoid"`        | `"avoid"`  | Parentheses around single arrow-function params — `x => x` |
 | `jsxSelfClosingSpace` | boolean                        | `false`    | Space before the `/>` of a self-closing JSX element        |
+
+### Readable TypeScript and JSX layout
+
+When a supported TypeScript expression exceeds `codeStyle.lineWidth`, tsfmt can wrap type literals, object literals, calls, `new` expressions, function and arrow parameter
+lists, and conditional expressions. It keeps short expressions inline and leaves imports unchanged, even when an import exceeds the configured width. Comments and other
+comment-protected candidates are also left unchanged.
+
+For JSX, tsfmt keeps short leaf components inline. It expands long or structural elements into readable attribute and child lines, aligns the closing tag or `/>`, and wraps a
+safe returned JSX expression as `return (` ... `);`. Literal JSX text, comments, string contents, template contents, and unsupported JSX boundaries are not rewritten. JSX
+layout changes whitespace only; it does not change rendered text or executable expressions.
+
+`trailingCommas` controls final commas in supported multiline object, array, call, `new`, parameter, tuple, type-parameter, and type-argument lists. `"es5"` limits commas to
+ES5-compatible lists, and `"none"` removes supported final commas. Rest elements and bindings never receive a trailing comma. `jsxSelfClosingSpace` controls the same-line
+space before `/>`; it does not collapse a wrapped JSX terminator.
 
 **`imports`** — import organization:
 
@@ -225,8 +239,8 @@ Out of the box, with no config, tsfmt enforces:
 - Double quotes for strings
 - Semicolons always
 - 4-space indentation, no tabs
-- 120-character line width
-- Trailing commas everywhere they're valid
+- 120-character layout guide for supported wrapping decisions
+- Trailing commas in supported multiline lists where they're valid
 - No space inside object literals (`{key: value}`), but spaces inside object type literals (`{key: string}`)
 - Arrow parentheses omitted when possible (`x => x`, not `(x) => x`)
 - Class members ordered: static properties, instance properties, constructor, accessors, static methods, instance methods
@@ -300,9 +314,9 @@ prints the config error and exits non-zero rather than silently formatting. Pass
 
 You don't need to know the internals to use tsfmt, but a little context explains why it's safe to run on a real codebase.
 
-tsfmt parses each file exactly once with [`ts-morph`](https://ts-morph.com/) — a trivia-preserving wrapper over the TypeScript compiler — into a shared model that every
-formatting stage reads and mutates in place. There's no round-trip through strings between stages and no re-parsing, so the stages can't corrupt each other's work. The
-file is written once, at the end, from the final state of that model.
+tsfmt parses each file up front with [`ts-morph`](https://ts-morph.com/) — a trivia-preserving wrapper over the TypeScript compiler — into a shared model that every formatting
+stage reads and mutates in place. Layout rules use localized AST-owned edits instead of a whole-file printer, then validate complete proposed batches before the file is written
+once at the end. This keeps unrelated trivia outside the selected ranges.
 
 Because the structural stages (sorting, import organization, quote style) operate on real syntax nodes rather than raw text, they're inherently JSX-safe — they only ever
 touch actual code, never markup or string content. `.tsx`/`.jsx` files are parsed with the correct script kind derived from the file extension, so JSX text and

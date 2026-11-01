@@ -13,12 +13,15 @@ import {
     ImportOrganizationRule,
     ImportShorteningRule,
     IndexGenerationRule,
+    JsxLayoutRule,
     JsxSelfClosingRule,
     LogicalOperatorPlacementRule,
     QuoteStyleRule,
+    ReadableLayoutRule,
     SemicolonRule,
     StatementSpacingRule,
-    StructuralIndentationRule
+    StructuralIndentationRule,
+    TrailingCommaRule
 } from "../formatters";
 import {FormatterPipeline} from "../pipeline";
 import {Container} from "./Container";
@@ -33,7 +36,10 @@ export class ServiceRegistration {
         container.singleton(QuoteStyleRule);
         container.singleton(SemicolonRule);
         container.singleton(BracketSpacingRule);
+        container.singleton(TrailingCommaRule);
         container.singleton(LogicalOperatorPlacementRule);
+        container.singleton(ReadableLayoutRule);
+        container.singleton(JsxLayoutRule);
         container.singleton(StructuralIndentationRule);
         container.singleton(BlockSpacingRule);
         container.singleton(DocBlockCommentRule);

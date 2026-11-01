@@ -47,7 +47,7 @@ describe("BlockSpacingRule", () => {
                 "    a: 1",
                 "",
                 "",
-                "};"
+                "};",
             ].join("\n");
 
             const golden = "interface Foo {\n    bar: string;\n\n    baz: number;\n}\n\n/**\n * doc\n */\n\n" +
@@ -68,7 +68,7 @@ describe("BlockSpacingRule", () => {
                 "    return msg;",
                 "",
                 "",
-                "}"
+                "}",
             ].join("\n");
 
             const result = run(input, "test.tsx");
@@ -92,7 +92,7 @@ describe("BlockSpacingRule", () => {
                 "            }",
                 "        </div>",
                 "    );",
-                "}"
+                "}",
             ].join("\n");
 
             const result = run(input, "test.tsx");

@@ -204,7 +204,9 @@ describe("ConfigValidator", () => {
             ];
 
             const errors = ConfigValidator.validateRestrictions(rules);
-            expect(errors).toContain("Invalid restrictions.imports[0].forbid[0]: 'pattern' must be a non-empty string or array.");
+            expect(errors).toContain(
+                "Invalid restrictions.imports[0].forbid[0]: 'pattern' must be a non-empty string or array.",
+            );
         });
     });
 });

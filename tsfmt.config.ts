@@ -6,11 +6,16 @@ import {tsfmt} from "./src";
 
 export default tsfmt({
     imports: {
-        enabled: true
+        enabled: true,
+    },
+    indexGeneration: {
+        enabled: true,
+        directories: ["src/core/formatters/rules/style"],
+        updateMainIndex: false,
     },
     paths: {
         exclude: [
-            "scripts/tsfmt-bin.js"
-        ]
-    }
+            "scripts/tsfmt-bin.js",
+        ],
+    },
 });

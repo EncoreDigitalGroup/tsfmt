@@ -34,7 +34,10 @@ describe("paths config file discovery", () => {
     }
 
     function writeConfig(dir: string, configLiteral: string): void {
-        fs.writeFileSync(path.join(dir, "tsfmt.config.ts"), `import { tsfmt } from "tsfmt";\n\nexport default tsfmt(${configLiteral});\n`);
+        fs.writeFileSync(
+            path.join(dir, "tsfmt.config.ts"),
+            `import { tsfmt } from "tsfmt";\n\nexport default tsfmt(${configLiteral});\n`,
+        );
     }
 
     afterAll(cleanup);

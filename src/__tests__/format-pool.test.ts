@@ -13,7 +13,11 @@ describe("format pool", () => {
 
         expect(DEFAULT_PARALLEL_WORKERS).toBe(3);
         expect(getParallelWorkerCount(files, config)).toBe(3);
-        expect(getParallelWorkerCount(files, {...config, parallel: {workers: 2}})).toBe(2);
+
+        expect(getParallelWorkerCount(files, {
+            ...config,
+            parallel: {workers: 2},
+        })).toBe(2);
     });
 
     it("keeps small batches serial", () => {

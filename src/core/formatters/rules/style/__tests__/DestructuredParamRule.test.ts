@@ -28,7 +28,7 @@ describe("DestructuredParamRule", () => {
             "    b,",
             "}: Props): ReactElement {",
             "    return a + b;",
-            "}"
+            "}",
         ].join("\n");
 
         const expected = [
@@ -39,7 +39,7 @@ describe("DestructuredParamRule", () => {
             "    }: Props): ReactElement {",
             "",
             "    return a + b;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);
@@ -53,7 +53,7 @@ describe("DestructuredParamRule", () => {
             "                  }: Props): ReactElement {",
             "",
             "    return a + b;",
-            "}"
+            "}",
         ].join("\n");
 
         const broken = [
@@ -64,7 +64,7 @@ describe("DestructuredParamRule", () => {
             "    }: Props): ReactElement {",
             "",
             "    return a + b;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(aligned)).toBe(broken);
@@ -83,7 +83,7 @@ describe("DestructuredParamRule", () => {
             "    query: string,",
             "): Row[] {",
             "    return [];",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(input);
@@ -95,7 +95,7 @@ describe("DestructuredParamRule", () => {
             "    a,",
             "}: Props, other: number): void {",
             "    return;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(input);
@@ -108,7 +108,7 @@ describe("DestructuredParamRule", () => {
             "    ...rest",
             "}: Props): ReactElement {",
             "    return rest;",
-            "}"
+            "}",
         ].join("\n");
 
         const expected = [
@@ -119,7 +119,7 @@ describe("DestructuredParamRule", () => {
             "    }: Props): ReactElement {",
             "",
             "    return rest;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);
@@ -132,7 +132,7 @@ describe("DestructuredParamRule", () => {
             "}: Props): void {",
             "",
             "    return;",
-            "}"
+            "}",
         ].join("\n");
 
         const expected = [
@@ -142,7 +142,7 @@ describe("DestructuredParamRule", () => {
             "    }: Props): void {",
             "",
             "    return;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);

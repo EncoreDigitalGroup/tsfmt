@@ -27,7 +27,7 @@ describe("StatementSpacingRule", () => {
             "    if (ready) {",
             "        go();",
             "    }",
-            "}"
+            "}",
         ].join("\n");
 
         const expected = [
@@ -37,7 +37,7 @@ describe("StatementSpacingRule", () => {
             "    if (ready) {",
             "        go();",
             "    }",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);
@@ -51,7 +51,7 @@ describe("StatementSpacingRule", () => {
             "    if (match) {",
             "        use(match);",
             "    }",
-            "}"
+            "}",
         ].join("\n");
 
         const expected = [
@@ -60,7 +60,7 @@ describe("StatementSpacingRule", () => {
             "    if (match) {",
             "        use(match);",
             "    }",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);
@@ -72,14 +72,14 @@ describe("StatementSpacingRule", () => {
             "    const result = compute();",
             "",
             "    return result;",
-            "}"
+            "}",
         ].join("\n");
 
         const expected = [
             "function f() {",
             "    const result = compute();",
             "    return result;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);
@@ -90,7 +90,7 @@ describe("StatementSpacingRule", () => {
             "function f() {",
             "    sideEffect();",
             "    return 1;",
-            "}"
+            "}",
         ].join("\n");
 
         const expected = [
@@ -98,7 +98,7 @@ describe("StatementSpacingRule", () => {
             "    sideEffect();",
             "",
             "    return 1;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);
@@ -116,7 +116,7 @@ describe("StatementSpacingRule", () => {
             "    second() {",
             "        return this.b;",
             "    }",
-            "}"
+            "}",
         ].join("\n");
 
         const expected = [
@@ -131,7 +131,7 @@ describe("StatementSpacingRule", () => {
             "    second() {",
             "        return this.b;",
             "    }",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);
@@ -143,7 +143,7 @@ describe("StatementSpacingRule", () => {
             "    if (!name)",
             "        return;",
             "    use(name);",
-            "}"
+            "}",
         ].join("\n");
 
         // No blank between `if (!name)` and its single-statement body; a blank separates the body run.
@@ -153,7 +153,7 @@ describe("StatementSpacingRule", () => {
             "        return;",
             "",
             "    use(name);",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);
@@ -164,7 +164,7 @@ describe("StatementSpacingRule", () => {
             "export const a = 1;",
             "export function f() {",
             "    return a;",
-            "}"
+            "}",
         ].join("\n");
 
         const moduleExpected = [
@@ -172,7 +172,7 @@ describe("StatementSpacingRule", () => {
             "",
             "export function f() {",
             "    return a;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(moduleInput)).toBe(moduleExpected);
@@ -183,7 +183,7 @@ describe("StatementSpacingRule", () => {
             "    method() {",
             "        return this.name;",
             "    }",
-            "}"
+            "}",
         ].join("\n");
 
         // A method is a major declaration, so it is separated from the field block by a blank line.
@@ -194,7 +194,7 @@ describe("StatementSpacingRule", () => {
             "    method() {",
             "        return this.name;",
             "    }",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(classInput)).toBe(classExpected);
@@ -206,7 +206,7 @@ describe("StatementSpacingRule", () => {
             "    if (s.startsWith(\"//\") || s.endsWith(\"*/\")) {",
             "        return false;",
             "    }",
-            "}"
+            "}",
         ].join("\n");
 
         // The header ends with `{`, so the return is the first statement in the block: no blank.
@@ -219,7 +219,7 @@ describe("StatementSpacingRule", () => {
             "    return a",
             "        && b",
             "        && c;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(input);
@@ -232,7 +232,7 @@ describe("StatementSpacingRule", () => {
             "",
             "line3`);",
             "    next();",
-            "}"
+            "}",
         ].join("\n");
 
         // The blank inside the template is content and must survive; the two calls stay grouped.
@@ -245,7 +245,7 @@ describe("StatementSpacingRule", () => {
             "    readonly name = \"C\";",
             "    private readonly a = 1;",
             "    private readonly b = 2;",
-            "}"
+            "}",
         ].join("\n");
 
         // public readonly `name` is a different group from the private readonly fields, so a blank
@@ -256,7 +256,7 @@ describe("StatementSpacingRule", () => {
             "",
             "    private readonly a = 1;",
             "    private readonly b = 2;",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);
@@ -268,7 +268,7 @@ describe("StatementSpacingRule", () => {
             "    const a = 1;",
             "    const b = 2;",
             "    doThing();",
-            "}"
+            "}",
         ].join("\n");
 
         // The two locals stay grouped (no rank splits them); the expression that follows is a kind
@@ -279,7 +279,7 @@ describe("StatementSpacingRule", () => {
             "    const b = 2;",
             "",
             "    doThing();",
-            "}"
+            "}",
         ].join("\n");
 
         expect(run(input)).toBe(expected);

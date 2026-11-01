@@ -6,6 +6,7 @@ import {SyntaxKind} from "ts-morph";
 import {BaseFormattingRule} from "../../BaseFormattingRule";
 import {FormatContext} from "../../FormatContext";
 import {findRangeContaining, ProtectedRange} from "../../LineProtection";
+import {JsxLayoutRule} from "./JsxLayoutRule";
 
 /**
  * Reindents code to the configured width by deriving each line's indent from actual bracket nesting
@@ -143,7 +144,7 @@ export class StructuralIndentationRule extends BaseFormattingRule {
 
         // Each open bracket carries the indent level its body sits at and its opening character. A
         // bracket opened on the same line as the current top reuses that level instead of adding another.
-        const stack: Array<{ openLine: number; level: number; char: string }> = [];
+        const stack: Array<{ openLine: number; level: number; char: string; }> = [];
 
         // Trimmed content of the previous real code line, its line index, and whether it was itself a
         // continuation (and specifically a ternary branch). A continuation line indents relative to the
@@ -156,7 +157,7 @@ export class StructuralIndentationRule extends BaseFormattingRule {
         // The most recent `)` that closed a paren spanning multiple lines (e.g. a wrapped `if (...)`
         // condition). A `{` opening on that same line is the statement's block, so its body aligns to
         // the statement rather than to the deep continuation level the `{` physically sits at.
-        let multiLineParenClose: { line: number; level: number } | null = null;
+        let multiLineParenClose: { line: number; level: number; } | null = null;
 
         // The indent level and bracket depth of the current method-chain's dots. Every `.link` in one
         // chain aligns to the first, so once a chain establishes its level, later dots at that same
@@ -379,6 +380,7 @@ export class StructuralIndentationRule extends BaseFormattingRule {
 
         const lines = source.split("\n");
         const emitted = this.computeEmittedLevels(source, lines, protectedRanges, scanRanges, jsxMarkers);
+        const jsxStructuralLevels = JsxLayoutRule.getStructuralLineLevels(context, emitted, source);
         const lineAt = (position: number): number => {
             let line = 0;
 
@@ -444,6 +446,11 @@ export class StructuralIndentationRule extends BaseFormattingRule {
 
             const leadingWhitespace = line.match(/^\s*/)?.[0] || "";
             const content = line.substring(leadingWhitespace.length);
+            const jsxStructuralLevel = jsxStructuralLevels.get(lineIndex);
+            if (jsxStructuralLevel !== undefined && content !== "") {
+                result.push(indentUnit.repeat(jsxStructuralLevel) + content);
+                continue;
+            }
 
             // Skip empty lines, and any line whose own content begins inside a protected range — JSX
             // text/expressions or a multi-line template literal — since reindenting those would rewrite

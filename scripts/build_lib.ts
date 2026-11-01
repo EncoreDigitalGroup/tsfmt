@@ -122,7 +122,11 @@ async function runPublish(
             }
 
             const waitMs = publishRetryWaitMs(attempt);
-            console.log(`Publish of ${name}@${version} failed (attempt ${attempt}/${publishRetryAttempts}); retrying in ${waitMs}ms`);
+
+            console.log(
+                `Publish of ${name}@${version} failed (attempt ${attempt}/${publishRetryAttempts}); retrying in ${waitMs}ms`,
+            );
+
             await Bun.sleep(waitMs);
         }
     } finally {
@@ -379,7 +383,7 @@ export function resolveReleaseVersion(): string {
     const tag = process.env.CI_COMMIT_TAG;
     if (!tag || !releaseTagPattern.test(tag)) {
         throw new Error(
-            `CI_COMMIT_TAG must be a valid release tag (vX.Y.Z, vX.Y.Z-alphaN, vX.Y.Z-betaN, or vX.Y.Z-rcN), got: ${tag ?? "(unset)"}`,
+            `CI_COMMIT_TAG must be a valid release tag (vX.Y.Z, vX.Y.Z-alphaN, vX.Y.Z-betaN, or vX.Y.Z-rcN), got: ${tag ?? "(unset)"}`
         );
     }
 
@@ -421,7 +425,9 @@ export async function stageScopedPackages(targets: PlatformSpec[], version: stri
         const binaryPath = `${binariesDir}/${spec.artifactName}`;
         const binaryFile = Bun.file(binaryPath);
         if (!await binaryFile.exists()) {
-            throw new Error(`Missing compiled binary for ${spec.key}: ${binaryPath}. Run bun scripts/build.ts --all first.`);
+            throw new Error(
+                `Missing compiled binary for ${spec.key}: ${binaryPath}. Run bun scripts/build.ts --all first.`,
+            );
         }
 
         const manifest = await scopedPackageManifest(spec, version);

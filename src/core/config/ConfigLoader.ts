@@ -102,7 +102,7 @@ export default tsfmt({
     static getCacheStats(): { size: number; keys: string[] } {
         return {
             size: this.configCache.size,
-            keys: Array.from(this.configCache.keys())
+            keys: Array.from(this.configCache.keys()),
         };
     }
 
@@ -203,7 +203,9 @@ export default tsfmt({
 
             return config;
         } catch (error) {
-            throw new Error(`Failed to load ${this.CONFIG_FILE_NAME}: ${error instanceof Error ? error.message : String(error)}`);
+            throw new Error(
+                `Failed to load ${this.CONFIG_FILE_NAME}: ${error instanceof Error ? error.message : String(error)}`,
+            );
         }
     }
 
