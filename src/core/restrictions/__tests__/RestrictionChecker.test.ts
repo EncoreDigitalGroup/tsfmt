@@ -39,6 +39,26 @@ describe("RestrictionChecker", () => {
             path.join(tempDir, "app_modules", "UIKit", "resources", "nested-multi.ts"),
             `import {A} from "@/internal/A";\nimport {B} from "@/internal/B";\nexport const n = A + B;\n`
         );
+
+        fs.writeFileSync(
+            path.join(tempDir, "app_modules", "UIKit", "resources", "type-only.ts"),
+            `import type {TypeOnly} from "@/internal/TypeOnly";\nexport type Value = TypeOnly;\n`
+        );
+
+        fs.writeFileSync(
+            path.join(tempDir, "app_modules", "UIKit", "resources", "ignored-import-forms.ts"),
+            `import Alias = require("@/internal/Alias");\nconst lazy = import("@/internal/Lazy");\nexport {Alias, lazy};\n`
+        );
+
+        fs.writeFileSync(
+            path.join(tempDir, "app_modules", "UIKit", "resources", "malformed.ts"),
+            "import {\nexport const malformed = true;\n"
+        );
+
+        fs.writeFileSync(
+            path.join(tempDir, "app_modules", "UIKit", "resources", "über.ts"),
+            `import {Foo} from "@/internal/Foo";\nexport const über = Foo;\n`
+        );
     });
 
     afterAll(() => {
@@ -70,7 +90,7 @@ describe("RestrictionChecker", () => {
                 forbid: [{
                     pattern: ["app_modules/Other/**", "**/app_modules/Other/**"],
                     message: "No cross-module imports.",
-                }],
+                },],
             },
         ];
 
@@ -205,5 +225,93 @@ describe("RestrictionChecker", () => {
             "UIKit may not import internal modules directly.",
             "UIKit may only import from its local directory.",
         ].sort());
+    });
+
+    it("checks type-only imports through the same import declaration path", () => {
+        const rules: ImportRestrictionRule[] = [
+            {
+                files: ["app_modules/UIKit/resources/**/*.ts"],
+                forbid: [{pattern: "@/**", message: "Type-only internal imports are forbidden."}],
+            },
+        ];
+
+        const filePath = path.join(tempDir, "app_modules", "UIKit", "resources", "type-only.ts");
+        const violations = new RestrictionChecker(rules, tempDir).check([filePath]);
+
+        expect(violations).toHaveLength(1);
+        expect(violations[0].specifier).toBe("@/internal/TypeOnly");
+        expect(violations[0].message).toBe("Type-only internal imports are forbidden.");
+    });
+
+    it("reports one violation for each matching rule", () => {
+        const rules: ImportRestrictionRule[] = [
+            {
+                files: ["app_modules/UIKit/resources/**/*.ts"],
+                forbid: [{pattern: "@/**", message: "First rule."}],
+            },
+            {
+                files: ["app_modules/**/resources/**/*.ts"],
+                forbid: [{pattern: "@/**", message: "Second rule."}],
+            },
+        ];
+
+        const filePath = path.join(tempDir, "app_modules", "UIKit", "resources", "single-pattern.ts");
+        const violations = new RestrictionChecker(rules, tempDir).check([filePath]);
+
+        expect(violations.map(violation => violation.message)).toEqual(["First rule.", "Second rule."]);
+    });
+
+    it("normalizes non-ASCII file names without changing the reported path", () => {
+        const rules: ImportRestrictionRule[] = [
+            {
+                files: ["app_modules/UIKit/resources/**/*.ts"],
+                forbid: [{pattern: "@/**", message: "No internal imports."}],
+            },
+        ];
+
+        const filePath = path.join(tempDir, "app_modules", "UIKit", "resources", "über.ts");
+        const violations = new RestrictionChecker(rules, tempDir).check([filePath]);
+
+        expect(violations).toHaveLength(1);
+        expect(violations[0].filePath).toBe(filePath);
+    });
+
+    it("leaves import-equals and dynamic-import expressions ignored", () => {
+        const rules: ImportRestrictionRule[] = [
+            {
+                files: ["app_modules/UIKit/resources/**/*.ts"],
+                forbid: [{pattern: "@/**", message: "No internal imports."}],
+            },
+        ];
+
+        const filePath = path.join(tempDir, "app_modules", "UIKit", "resources", "ignored-import-forms.ts");
+
+        expect(new RestrictionChecker(rules, tempDir).check([filePath])).toHaveLength(0);
+    });
+
+    it("reports the current parser error for malformed source", () => {
+        const rules: ImportRestrictionRule[] = [
+            {
+                files: ["app_modules/UIKit/resources/**/*.ts"],
+                forbid: [{pattern: "@/**", message: "No internal imports."}],
+            },
+        ];
+
+        const filePath = path.join(tempDir, "app_modules", "UIKit", "resources", "malformed.ts");
+
+        expect(() => new RestrictionChecker(rules, tempDir).check([filePath])).toThrow("module specifier");
+    });
+
+    it("propagates a file read failure instead of hiding invalid input", () => {
+        const rules: ImportRestrictionRule[] = [
+            {
+                files: ["app_modules/UIKit/resources/**/*.ts"],
+                forbid: [{pattern: "@/**", message: "No internal imports."}],
+            },
+        ];
+
+        const filePath = path.join(tempDir, "app_modules", "UIKit", "resources", "missing.ts");
+
+        expect(() => new RestrictionChecker(rules, tempDir).check([filePath])).toThrow();
     });
 });

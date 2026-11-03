@@ -141,4 +141,45 @@ describe("packageJsonSorter", () => {
         const twice = sortPackageJsonObject(structuredClone(once), {sortOrder: customSortOrder});
         expect(JSON.stringify(twice, null, 2)).toBe(JSON.stringify(once, null, 2));
     });
+
+    it("sorts sequential wildcard scripts without reordering their groups", () => {
+        const packageJson = {
+            devDependencies: {"npm-run-all2": "^7"},
+            scripts: {
+                "test:b": "run-s --sequential test:b",
+                "build:*": "run-s --sequential build:*",
+                "test:a": "run-s --sequential test:a",
+            },
+            betterScripts: {
+                "lint:*": "run-s --sequential lint:*",
+            },
+        };
+
+        const output = sortPackageJsonObject(packageJson);
+
+        expect(Object.keys(output.scripts)).toEqual(["test:b", "build:*", "test:a"]);
+        expect(Object.keys(output.betterScripts)).toEqual(["lint:*"]);
+    });
+
+    it("sorts dependency identifiers with equal package names and nested script groups", () => {
+        const output = sortPackageJsonObject({
+            dependenciesMeta: {
+                "z@3": {value: 3},
+                "m@1": {value: 1},
+                "a@1": {value: 1},
+                "z@2": {value: 2},
+                "z@1": {value: 1},
+            },
+            scripts: {"build:z:watch": "z", "build:a": "a", "build:z": "z", "build:z:test": "t"},
+        });
+
+        expect(Object.keys(output.dependenciesMeta).slice(0, 2)).toEqual(["a@1", "m@1"]);
+        expect(Object.keys(output.dependenciesMeta).slice(2).sort()).toEqual(["z@1", "z@2", "z@3"]);
+        expect(Object.keys(output.scripts)).toEqual(["build:a", "build:z", "build:z:test", "build:z:watch"]);
+    });
+
+    it("returns non-plain package values unchanged", () => {
+        expect(sortPackageJsonObject(null as any)).toBeNull();
+        expect(sortPackageJsonObject(["not", "an", "object"] as any)).toEqual(["not", "an", "object"]);
+    });
 });

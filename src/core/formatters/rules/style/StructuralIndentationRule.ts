@@ -153,6 +153,7 @@ export class StructuralIndentationRule extends BaseFormattingRule {
         let prevCodeLine = -1;
         let prevWasContinuation = false;
         let prevWasTernary = false;
+        const ternaryBranchLevels: number[] = [];
 
         // The most recent `)` that closed a paren spanning multiple lines (e.g. a wrapped `if (...)`
         // condition). A `{` opening on that same line is the statement's block, so its body aligns to
@@ -229,6 +230,15 @@ export class StructuralIndentationRule extends BaseFormattingRule {
                 emitted[lineIndex] = Math.max(0, emitted[prevCodeLine] + (stepsIn ? 1 : 0));
             } else {
                 emitted[lineIndex] = Math.max(0, base - (startsWithCloser ? 1 : 0));
+            }
+
+            if (trimmed.startsWith("?")) {
+                ternaryBranchLevels.push(emitted[lineIndex]);
+            } else if (trimmed.startsWith(":")) {
+                const branchLevel = ternaryBranchLevels.pop();
+                if (branchLevel !== undefined) {
+                    emitted[lineIndex] = branchLevel;
+                }
             }
 
             // Record the level a chain's first dot establishes so its later dots reuse it; a fresh
@@ -400,6 +410,7 @@ export class StructuralIndentationRule extends BaseFormattingRule {
 
         const switchStatementLevels = new Map<number, number>();
         const ternaryBranchLevels = new Map<number, number>();
+        const genericTypeLiteralLevels = new Map<number, number>();
 
         for (const clause of [
             ...context.sourceFile.getDescendantsOfKind(SyntaxKind.CaseClause),
@@ -426,6 +437,21 @@ export class StructuralIndentationRule extends BaseFormattingRule {
 
             if (startsLine(colonPosition)) {
                 ternaryBranchLevels.set(lineAt(colonPosition), level);
+            }
+        }
+
+        for (const typeLiteral of context.sourceFile.getDescendantsOfKind(SyntaxKind.TypeLiteral)) {
+            const call = typeLiteral.getFirstAncestorByKind(SyntaxKind.CallExpression);
+            if (!call || !call.getTypeArguments().some(argument => argument === typeLiteral)) {
+                continue;
+            }
+
+            const callLevel = emitted[lineAt(call.getStart())];
+            const closeLine = lineAt(typeLiteral.getEnd() - 1);
+            genericTypeLiteralLevels.set(closeLine, callLevel + 1);
+
+            for (const member of typeLiteral.getMembers()) {
+                genericTypeLiteralLevels.set(lineAt(member.getStart()), callLevel + 2);
             }
         }
 
@@ -484,7 +510,8 @@ export class StructuralIndentationRule extends BaseFormattingRule {
                 continue;
             }
 
-            const level = (this.startsTernaryBranch(content) ? ternaryBranchLevels.get(lineIndex) : undefined)
+            const level = genericTypeLiteralLevels.get(lineIndex)
+                ?? (this.startsTernaryBranch(content) ? ternaryBranchLevels.get(lineIndex) : undefined)
                 ?? switchStatementLevels.get(lineIndex)
                 ?? emitted[lineIndex];
 

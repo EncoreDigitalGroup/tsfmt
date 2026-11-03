@@ -180,20 +180,6 @@ export class TrailingCommaRule extends BaseFormattingRule {
                 }
             }
 
-            if (Node.isTypeArgumented(node)) {
-                const list = this.getDelimitedList(
-                    node,
-                    node.getTypeArguments(),
-                    SyntaxKind.LessThanToken,
-                    SyntaxKind.GreaterThanToken,
-                    false
-                );
-
-                if (list) {
-                    this.collectList(node, list, original, mode, protectedRanges, edits);
-                }
-            }
-
             node.forEachChild(visit);
         };
 
@@ -208,11 +194,6 @@ export class TrailingCommaRule extends BaseFormattingRule {
             .reduce((text, edit) => edit.type === "add"
                 ? text.slice(0, edit.pos) + "," + text.slice(edit.pos)
                 : text.slice(0, edit.pos) + text.slice(edit.end), original);
-
-        if (proposed === original) {
-            return;
-        }
-
         context.sourceFile.replaceWithText(proposed);
 
         if (context.project.getProgram().getSyntacticDiagnostics(context.sourceFile).length > 0) {

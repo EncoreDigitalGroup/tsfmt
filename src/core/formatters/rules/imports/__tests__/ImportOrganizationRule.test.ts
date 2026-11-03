@@ -257,6 +257,33 @@ export function C() {
             expect(result).toContain("import {b} from \"x\";");
         });
 
+        it("tracks namespace bindings, empty clauses, and removes side-effect imports when configured", () => {
+            const input = `import * as namespace from "namespace";
+import {} from "empty";
+ import "side-effect";
+import {unused} from "unused";
+
+export function use() {
+    return namespace.value;
+}
+`;
+
+            const result = run(input, "test.ts", defaultConfig({removeSideEffects: true}));
+            expect(result).toContain('import * as namespace from "namespace";');
+            expect(result).toContain('import {} from "empty";');
+            expect(result).toContain('import "side-effect";');
+            expect(result).not.toContain("unused");
+        });
+
+        it("preserves import order and skips the disabled rule", () => {
+            const input = 'import {z} from "z";\nimport {a} from "a";\n';
+            expect(run(input, "test.ts", defaultConfig({sortImports: false, groupImports: false, removeUnused: false}))).toBe(
+                input
+            );
+
+            expect(run(input, "test.ts", {imports: {enabled: false}} as CoreConfig)).toBe(input);
+        });
+
         describe("plain .ts output matches the pre-migration golden", () => {
             // Captured from the pre-migration `ImportOrganizationRule.apply()` (ts.createSourceFile
             // + hand-rolled printer reconstruction) on these exact inputs, with the default import

@@ -1,0 +1,4 @@
+Error loading configuration from <PROJECT_ROOT>/tsfmt.config.ts:
+Invalid configuration:
+Invalid paths: must be an object.
+Falling back to default configuration.

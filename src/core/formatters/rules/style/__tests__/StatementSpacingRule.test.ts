@@ -284,4 +284,95 @@ describe("StatementSpacingRule", () => {
 
         expect(run(input)).toBe(expected);
     });
+
+    it("covers the shared spacing policy predicates used by AST sorters", () => {
+        const rule = StatementSpacingRule as any;
+        expect(rule.opensScope("if (value) {")).toBe(true);
+        expect(rule.opensScope("// {" )).toBe(false);
+        expect(rule.classify("// comment")).toBe("comment");
+        expect(rule.classify("}")).toBe("close");
+        expect(rule.classify("if (value)")).toBe("control");
+        expect(rule.classify("return value")).toBe("return");
+        expect(rule.classify("import value from \"value\";")).toBe("import");
+        expect(rule.classify("export {value} from \"value\";")).toBe("import");
+        expect(rule.classify("class Value {")).toBe("major");
+        expect(rule.classify("const value = 1;")).toBe("decl");
+        expect(rule.classify("use(value);")).toBe("expr");
+        expect(rule.declaredNames("const {first, second: alias} = value;")).toEqual(["first", "alias"]);
+        expect(rule.declaredNames("let [first, second] = values;")).toEqual(["first", "second"]);
+        expect(rule.declaredNames("run();")).toEqual([]);
+        expect(rule.blankOptionalHere("const value = 1;", "use(value);")).toBe(true);
+        expect(rule.blankOptionalHere("const value = 1;", "  .next();")).toBe(false);
+        expect(rule.fieldGroupRank(false, false, false)).toBe(0);
+        expect(rule.fieldGroupRank(false, false, true)).toBe(1);
+        expect(rule.fieldGroupRank(true, false, false)).toBe(2);
+        expect(rule.fieldGroupRank(false, true, true)).toBe(5);
+        expect(rule.firstCodeLine("\n  value\n")).toBe("value");
+        expect(rule.firstCodeLine("\n\n")).toBe("");
+        expect(rule.lastCodeLine("\n  value\n")).toBe("value");
+        expect(rule.lastCodeLine("\n\n")).toBe("");
+        expect(rule.lineFieldGroupRank("public value = 1;")).toBe(0);
+        expect(rule.lineFieldGroupRank("protected readonly value = 1;")).toBe(3);
+        expect(rule.lineFieldGroupRank("private value = 1;")).toBe(4);
+        expect(rule.lineFieldGroupRank("const value = 1;")).toBe(null);
+
+        let enters = 0;
+        let leaves = 0;
+        rule.trackBlockComment("/*", () => enters++, () => leaves++);
+        rule.trackBlockComment("*/", () => enters++, () => leaves++);
+        rule.trackBlockComment("value", () => enters++, () => leaves++);
+        expect(enters).toBe(1);
+        expect(leaves).toBe(1);
+        expect(rule.wantsBlankBefore("value = 1;", "use(value);")).toBe(false);
+        expect(rule.wantsBlankBefore("value = 1;", "return value;")).toBe(true);
+        expect(rule.wantsBlankBefore("if (value)", "return value;")).toBe(false);
+        expect(rule.wantsBlankBefore("value = 1;", "}")).toBe(false);
+        expect(rule.wantsBlankBefore("value = 1;", "// section")).toBe(true);
+        expect(rule.wantsBlankBefore("/* first */", "/* second */")).toBe(true);
+        expect(rule.wantsBlankBefore("// first", "// second")).toBe(false);
+        expect(rule.wantsBlankBefore("// comment", "value = 1;")).toBe(false);
+        expect(rule.wantsBlankBefore("const value = 1;", "if (value) {")).toBe(false);
+        expect(rule.wantsBlankBefore("try {", "catch (error) {")).toBe(false);
+        expect(rule.wantsBlankBefore("try", "catch (error) {")).toBe(false);
+        expect(rule.wantsBlankBefore("value = 1;", "catch (error) {")).toBe(false);
+        expect(rule.wantsBlankBefore("value = 1;", "if (other) {")).toBe(true);
+        expect(rule.wantsBlankBefore("value = 1;", "return other;")).toBe(true);
+        expect(rule.wantsBlankBefore("const value = 1;", "use(() => {")).toBe(false);
+        expect(rule.wantsBlankBefore("type Value = string;", "use();")).toBe(true);
+        expect(rule.wantsBlankBefore("public value = 1;", "private other = 2;")).toBe(true);
+        expect(rule.wantsBlankBefore("const value = 1;", "const other = 2;")).toBe(false);
+        expect(rule.wantsBlankBetweenBlocks("\n", "value")).toBe(false);
+        expect(rule.wantsBlankBetweenBlocks("type Value = string;", "use(value)")).toBe(true);
+    });
+
+    it("keeps block-comment and template interiors on their original lines", () => {
+        const input = [
+            "const first = 1;",
+            "/*",
+            "comment body",
+            "*/",
+            "const template = `one",
+            "template body",
+            "two`;",
+            "const last = 2;",
+        ].join("\n");
+
+        expect(run(input)).toContain("comment body\n*/");
+        expect(run(input)).toContain("template body\ntwo`;");
+
+        const protectedSource = "const value = `one\ninside\ntwo`;";
+        const container = new Container();
+        container.singleton<CoreConfig>({codeStyle: {enabled: true}} as CoreConfig);
+
+        const context = new FormatContext(protectedSource, "test.ts");
+        (context as any).getProtectedRanges = () => [{start: 0, end: protectedSource.length}];
+        new StatementSpacingRule(container).applyToContext(context);
+        expect(context.getText()).toBe(protectedSource);
+
+        const protectedComment = "const value = 1;\n/*\ninside\n*/";
+        const commentContext = new FormatContext(protectedComment, "test.ts");
+        (commentContext as any).getProtectedRanges = () => [{start: 0, end: protectedComment.length}];
+        new StatementSpacingRule(container).applyToContext(commentContext);
+        expect(commentContext.getText()).toBe(protectedComment);
+    });
 });

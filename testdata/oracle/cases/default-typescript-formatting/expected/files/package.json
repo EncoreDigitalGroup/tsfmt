@@ -1,0 +1,12 @@
+{
+    "name": "oracle-fixture",
+    "version": "1.0.0",
+    "dependencies": {
+        "alpha": "1.0.0",
+        "zeta": "1.0.0"
+    },
+    "scripts": {
+        "build": "echo build",
+        "test": "echo test"
+    }
+}

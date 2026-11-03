@@ -1,0 +1,22 @@
+[
+    {
+        "path": "a.ts",
+        "type": "file"
+    },
+    {
+        "path": "b.ts",
+        "type": "file"
+    },
+    {
+        "path": "c.ts",
+        "type": "file"
+    },
+    {
+        "path": "d.ts",
+        "type": "file"
+    },
+    {
+        "path": "tsfmt.config.ts",
+        "type": "file"
+    }
+]

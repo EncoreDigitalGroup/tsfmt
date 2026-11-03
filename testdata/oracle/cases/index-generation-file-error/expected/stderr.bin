@@ -1,0 +1,1 @@
+Warning: Failed to process directory <PROJECT_ROOT>/src/existing.ts: ENOTDIR: not a directory, scandir '<PROJECT_ROOT>/src/existing.ts'

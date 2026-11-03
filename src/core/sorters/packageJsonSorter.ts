@@ -226,7 +226,7 @@ const sortScripts = onObject((scripts: AnyObject, packageJson: AnyObject) => {
 // --- combinators --------------------------------------------------------------------------------
 const pipe = (fns: Transform[]): Transform => (x: any, ...args: any[]) => fns.reduce(
     (result, fn) => fn(result, ...args),
-    x,
+    x
 );
 
 const wireitScriptProperties = ["command", "dependencies", "files", "output"];

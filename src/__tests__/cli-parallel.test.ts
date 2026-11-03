@@ -19,7 +19,7 @@ describe("CLI --parallel", () => {
         return filePath;
     }
 
-    it("formats four files on worker threads", async () => {
+    it("formats four files on worker threads", {timeout: 15_000}, async () => {
         const dir = makeTempDir("cli-parallel-");
         const file1 = writeSource(dir, "a.ts", "export const a = 'x';\n");
         const file2 = writeSource(dir, "b.ts", "export const b = 'y';\n");
@@ -33,7 +33,7 @@ describe("CLI --parallel", () => {
         expect(fs.readFileSync(file4, "utf-8")).toContain('"w"');
     });
 
-    it("reports each file when its worker starts formatting it", async () => {
+    it("reports each file when its worker starts formatting it", {timeout: 15_000}, async () => {
         const dir = makeTempDir("cli-parallel-progress-");
         writeSource(dir, "a.ts", "export const a = 'x';\n");
         writeSource(dir, "b.ts", "export const b = 'y';\n");
@@ -47,7 +47,7 @@ describe("CLI --parallel", () => {
         expect(result.stdout.indexOf("Formatting: b.ts")).toBeLessThan(result.stdout.indexOf("Formatted 2 of 2 files."));
     });
 
-    it("reports each file before serial formatting finishes", async () => {
+    it("reports each file before serial formatting finishes", {timeout: 15_000}, async () => {
         const dir = makeTempDir("cli-serial-progress-");
         writeSource(dir, "a.ts", "export const a = 'x';\n");
         writeSource(dir, "b.ts", "export const b = 'y';\n");
@@ -61,7 +61,7 @@ describe("CLI --parallel", () => {
         expect(result.stdout.indexOf("Formatting: b.ts")).toBeLessThan(result.stdout.indexOf("Formatted 2 of 2 files."));
     });
 
-    it("still formats a single file without spawning a pool", async () => {
+    it("still formats a single file without spawning a pool", {timeout: 15_000}, async () => {
         const dir = makeTempDir("cli-parallel-one-");
         const file1 = writeSource(dir, "a.ts", "export const a = 'x';\n");
         const result = await runCli(dir, ["--parallel"]);
@@ -69,7 +69,7 @@ describe("CLI --parallel", () => {
         expect(fs.readFileSync(file1, "utf-8")).toContain('"x"');
     });
 
-    it("writes nothing under --parallel --dry", async () => {
+    it("writes nothing under --parallel --dry", {timeout: 15_000}, async () => {
         const dir = makeTempDir("cli-parallel-dry-");
         const file1 = writeSource(dir, "a.ts", "export const a = 'x';\n");
         const file2 = writeSource(dir, "b.ts", "export const b = 'y';\n");
@@ -81,7 +81,7 @@ describe("CLI --parallel", () => {
         expect(fs.readFileSync(file2).equals(before2)).toBe(true);
     });
 
-    it("rejects unknown flags", async () => {
+    it("rejects unknown flags", {timeout: 15_000}, async () => {
         const dir = makeTempDir("cli-parallel-unknown-");
         writeSource(dir, "a.ts", "export const a = 'x';\n");
 

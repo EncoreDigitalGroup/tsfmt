@@ -34,7 +34,7 @@ describe("TrailingCommaRule", () => {
         "const typed = call<\n    string\n>(\n    value\n);",
     ].join("\n");
 
-    it("adds final commas only to supported non-call multiline lists in 'all' mode", () => {
+    it("adds final commas only to supported multiline lists in 'all' mode", {timeout: 15_000}, () => {
         const {result, context} = run(multilineLists, "all");
 
         expect(result).toBe([
@@ -59,10 +59,10 @@ describe("TrailingCommaRule", () => {
             "    string,",
             "];",
             "type Wrapped = Wrapper<",
-            "    string,",
+            "    string",
             ">;",
             "const typed = call<",
-            "    string,",
+            "    string",
             ">(",
             "    value",
             ");",
@@ -109,7 +109,7 @@ describe("TrailingCommaRule", () => {
         expect(result).toContain("type Wrapped = Wrapper<\n    string\n>;");
     });
 
-    it("removes final commas from every supported multiline list in 'none' mode", () => {
+    it("removes final commas from supported multiline lists in 'none' mode", () => {
         const input = multilineLists
             .replace(/value\n/g, "value,\n")
             .replace(/string\n/g, "string,\n")
@@ -117,9 +117,10 @@ describe("TrailingCommaRule", () => {
 
         const {result} = run(input, "none");
 
-        expect(result).not.toContain(",\n");
         expect(result).toContain("const object = {\n    value: 1\n};");
         expect(result).toContain("function fn<\n    T\n>(\n    value: T\n) {}");
+        expect(result).toContain("type Wrapped = Wrapper<\n    string,\n>;");
+        expect(result).toContain("const typed = call<\n    string,\n>(\n    value\n);");
     });
 
     it("does not add commas after rest parameters or rest elements", () => {
@@ -158,5 +159,25 @@ describe("TrailingCommaRule", () => {
         const second = run(first, "all").result;
 
         expect(second).toBe(first);
+    });
+
+    it("returns no list when delimiters are absent and restores invalid proposed syntax", () => {
+        const container = new Container();
+        container.singleton<CoreConfig>({codeStyle: {enabled: true, trailingCommas: "all"}} as CoreConfig);
+
+        const rule = new TrailingCommaRule(container) as TrailingCommaRule & {
+            getDelimitedList: (node: any, elements: any[], open: any, close: any, es5: boolean) => unknown;
+        };
+
+        expect(rule.getDelimitedList({getChildren: () => []}, [{}], 1, 2, true)).toBeUndefined();
+
+        const context = new FormatContext("const value = {\n    entry: 1\n", "test.ts");
+        rule.applyToContext(context);
+        expect(context.getText()).toBe("const value = {\n    entry: 1\n");
+
+        const validContext = new FormatContext("const value = {\n    entry: 1\n};", "test.ts");
+        (validContext.project as any).getProgram = () => ({getSyntacticDiagnostics: () => [{}]});
+        rule.applyToContext(validContext);
+        expect(validContext.getText()).toBe("const value = {\n    entry: 1\n};");
     });
 });

@@ -1,0 +1,14 @@
+[
+    {
+        "path": "src",
+        "type": "directory"
+    },
+    {
+        "path": "src/main.ts",
+        "type": "file"
+    },
+    {
+        "path": "tsfmt.config.ts",
+        "type": "file"
+    }
+]

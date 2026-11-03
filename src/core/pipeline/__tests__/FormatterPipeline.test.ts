@@ -8,7 +8,7 @@ import * as os from "os";
 import * as path from "path";
 import {ConfigDefaults, CoreConfig, FormatterOrder} from "../../config";
 import {Container, ServiceRegistration} from "../../di";
-import {FormatterPipeline} from "../FormatterPipeline";
+import {FormatterError, FormatterPipeline} from "../FormatterPipeline";
 
 describe("FormatterPipeline", () => {
     let tempDir: string;
@@ -58,6 +58,24 @@ describe("FormatterPipeline", () => {
             expect(order).toEqual([FormatterOrder.Spacing, FormatterOrder.CodeStyle]);
         });
 
+        it("uses the built-in formatter order when configuration omits it", () => {
+            const config: CoreConfig = {
+                codeStyle: {enabled: false},
+                imports: {enabled: false},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+            };
+
+            const pipeline = new FormatterPipeline(config, new Container());
+
+            expect(pipeline.getFormatterOrder()).toEqual([
+                FormatterOrder.CodeStyle,
+                FormatterOrder.ImportOrganization,
+                FormatterOrder.ASTTransformation,
+                FormatterOrder.Spacing,
+            ]);
+        });
+
         it("should initialize CodeStyleFormatter when enabled", () => {
             const config: CoreConfig = {
                 ...ConfigDefaults.getDefaultConfig(),
@@ -81,6 +99,95 @@ describe("FormatterPipeline", () => {
                 .toBe(formatters.map(formatter => formatter.name).indexOf("ReadableLayoutRule") + 1);
             expect(formatters.map(formatter => formatter.name).indexOf("StructuralIndentationRule"))
                 .toBe(formatters.map(formatter => formatter.name).indexOf("JsxLayoutRule") + 1);
+        });
+
+        it("wires every registered style rule to its configured pipeline", async () => {
+            await fs.writeFile(
+                testFilePath.replace(/\.ts$/, ".tsx"),
+                "const value = 'test'\nconst view = <Box label='value' />",
+                "utf-8"
+            );
+
+            const filePath = testFilePath.replace(/\.ts$/, ".tsx");
+            const config: CoreConfig = {
+                ...ConfigDefaults.getDefaultConfig(),
+                indexGeneration: {enabled: false},
+                codeStyle: {
+                    enabled: true,
+                    quoteStyle: "double",
+                    semicolons: "always",
+                    bracketSpacing: true,
+                    typeBracketSpacing: true,
+                    indentStyle: "space",
+                    indentWidth: 4,
+                    lineWidth: 120,
+                    trailingCommas: "all",
+                    jsxSelfClosingSpace: false,
+                },
+                imports: {enabled: false},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+            };
+
+            const container = new Container();
+            ServiceRegistration.registerServices(container, config);
+
+            const context = await new FormatterPipeline(config, container).formatFile(filePath, true);
+            const names = context.executions.map(execution => execution.formatterName);
+
+            expect(names).toEqual([
+                "QuoteStyleRule",
+                "SemicolonRule",
+                "BracketSpacingRule",
+                "TrailingCommaRule",
+                "ReadableLayoutRule",
+                "JsxLayoutRule",
+                "StructuralIndentationRule",
+                "LogicalOperatorPlacementRule",
+                "BlockSpacingRule",
+                "DocBlockCommentRule",
+                "StatementSpacingRule",
+                "JsxSelfClosingRule",
+                "DestructuredParamRule",
+            ]);
+
+            expect(context.currentSource).toContain('const value = "test";');
+            expect(context.currentSource).toContain("<Box label='value'/>");
+        });
+
+        it("repairs malformed multiline generic calls in TSX files", async () => {
+            const filePath = testFilePath.replace(/\.ts$/, ".tsx");
+            await fs.writeFile(filePath, [
+                "const bulkStatusMutation = useMutation<",
+                "",
+                "    Data.TicketBulkStatusResultData | undefined,",
+                "    unknown,",
+                "    { ticketIds: number[]; statusId: number; statusName?: string },",
+                "    BulkStatusOptimisticContext",
+                "    >({});",
+            ].join("\n"), "utf-8");
+
+            const config: CoreConfig = {
+                ...ConfigDefaults.getDefaultConfig(),
+                indexGeneration: {enabled: false},
+                imports: {enabled: false},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+            };
+
+            const container = new Container();
+            ServiceRegistration.registerServices(container, config);
+
+            const context = await new FormatterPipeline(config, container).formatFile(filePath, true);
+
+            expect(context.currentSource).toBe([
+                "const bulkStatusMutation = useMutation<Data.TicketBulkStatusResultData | undefined, unknown, {",
+                "        ticketIds: number[];",
+                "        statusId: number;",
+                "        statusName?: string",
+                "    }, BulkStatusOptimisticContext>(",
+                "    {});",
+            ].join("\n"));
         });
 
         it("should initialize ImportOrganizer when enabled", () => {
@@ -180,7 +287,11 @@ describe("FormatterPipeline", () => {
         });
 
         it("combines terminal separators with readable TypeScript layout", async () => {
-            const source = "type PageProps = {id?: number; auth: { id: number } | null; tenant: { id: number } | null; organization: { id: number } | null};\nconst values: Values = {name: \"\", website: \"\", emailDomain: \"\", crmTypeId: null, crmClassificationId: null, companyOwnerId: null, leadSourceId: null, lifecycleStageId: null, dqReasonId: null, keyCompany: false, keyReasonId: null};";
+            const source = "type PageProps = {id?: number; auth: { id: number } | null; tenant: { id: number } | "
+                + "null; organization: { id: number } | null};\n"
+                + "const values: Values = {name: \"\", website: \"\", emailDomain: \"\", crmTypeId: null, "
+                + "crmClassificationId: null, companyOwnerId: null, leadSourceId: null, lifecycleStageId: null, "
+                + "keyCompany: false, keyReasonId: null};";
             await fs.writeFile(testFilePath, source, "utf-8");
 
             const config: CoreConfig = {
@@ -279,7 +390,8 @@ describe("FormatterPipeline", () => {
             const source = [
                 "const displayedCharge = uiPct === \"\"",
                 "    ? `${pctColor(pct)}[${chargeBar(pct)}] ${pct}% gauge${cReset}`",
-                "    : `${pctColor(pct)}[${chargeBar(pct)}] ${pct}% UI${cReset} (${rawPct}% gauge${calibrationDelta === \"\" ? \"\" : `, ${calibrationDelta}% calibrated`})`;",
+                "    : `${pctColor(pct)}[${chargeBar(pct)}] ${pct}% UI${cReset} (${rawPct}% gauge${calibrationDelta === \"\""
+                    + " ? \"\" : `, ${calibrationDelta}% calibrated`})`;",
             ].join("\n");
 
             expect(await formatCodeStyleSource(source)).toBe(source);
@@ -370,6 +482,98 @@ describe("FormatterPipeline", () => {
             expect(fileContent).toBe(source);
         });
 
+        it("should skip .tsx files when skipReactFiles is enabled", async () => {
+            const source = "const value = 'unchanged';";
+            const tsxFilePath = path.join(tempDir, "component.tsx");
+            const jsxFilePath = path.join(tempDir, "component.jsx");
+
+            await fs.writeFile(tsxFilePath, source, "utf-8");
+            await fs.writeFile(jsxFilePath, source, "utf-8");
+
+            const config: CoreConfig = {
+                ...ConfigDefaults.getDefaultConfig(),
+                indexGeneration: {enabled: false},
+                codeStyle: {enabled: true, quoteStyle: "double"},
+                imports: {enabled: false},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+                skipReactFiles: true,
+            };
+
+            const container = new Container();
+            ServiceRegistration.registerServices(container, config);
+
+            const pipeline = new FormatterPipeline(config, container);
+            const context = await pipeline.formatFile(tsxFilePath, false);
+            const jsxContext = await pipeline.formatFile(jsxFilePath, false);
+
+            expect(context.changed).toBe(false);
+            expect(context.executions).toHaveLength(0);
+            expect(jsxContext.changed).toBe(false);
+            expect(jsxContext.executions).toHaveLength(0);
+            expect(await fs.readFile(tsxFilePath, "utf-8")).toBe(source);
+            expect(await fs.readFile(jsxFilePath, "utf-8")).toBe(source);
+        });
+
+        it("normalizes final whitespace through the single output boundary", async () => {
+            const source = "const value = 1;\n\n   ";
+            await fs.writeFile(testFilePath, source, "utf-8");
+
+            const config: CoreConfig = {
+                ...ConfigDefaults.getDefaultConfig(),
+                indexGeneration: {enabled: false},
+                codeStyle: {enabled: false},
+                imports: {enabled: false},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+            };
+
+            const container = new Container();
+            ServiceRegistration.registerServices(container, config);
+
+            const context = await new FormatterPipeline(config, container).formatFile(testFilePath, false);
+
+            expect(context.changed).toBe(true);
+            expect(context.currentSource).toBe("const value = 1;");
+            expect(await fs.readFile(testFilePath, "utf-8")).toBe("const value = 1;");
+        });
+
+        it("wraps a rule failure in FormatterError and does not write partial output", async () => {
+            const source = "const value = 'unchanged';";
+            await fs.writeFile(testFilePath, source, "utf-8");
+
+            const config: CoreConfig = {
+                ...ConfigDefaults.getDefaultConfig(),
+                indexGeneration: {enabled: false},
+                codeStyle: {enabled: true, quoteStyle: "double"},
+                imports: {enabled: false},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+            };
+
+            const container = new Container();
+            ServiceRegistration.registerServices(container, config);
+
+            const pipeline = new FormatterPipeline(config, container);
+            pipeline.getRulesAtOrder(FormatterOrder.CodeStyle).push({
+                name: "FailingRule",
+                applyToContext: () => {
+                    throw new Error("intentional rule failure");
+                },
+            });
+            try {
+                await pipeline.formatFile(testFilePath, false);
+
+                throw new Error("expected FormatterError");
+            } catch (error) {
+                expect(error).toBeInstanceOf(FormatterError);
+                expect(error).toMatchObject({formatterName: "FailingRule", filePath: testFilePath});
+                expect((error as FormatterError).originalError.message).toBe("intentional rule failure");
+            }
+
+            expect(await fs.readFile(testFilePath, "utf-8")).toBe(source);
+        });
+
         it("should execute formatters in sequence", async () => {
             const source = `import {foo} from 'bar';\nconst x = 'test';`;
             await fs.writeFile(testFilePath, source, "utf-8");
@@ -431,6 +635,7 @@ describe("FormatterPipeline", () => {
             const source = 'const foo = "already double quotes";';
             await fs.writeFile(testFilePath, source, "utf-8");
 
+            const before = await fs.readFile(testFilePath);
             const config: CoreConfig = {
                 ...ConfigDefaults.getDefaultConfig(),
                 indexGeneration: {enabled: false},
@@ -447,6 +652,7 @@ describe("FormatterPipeline", () => {
             const context = await pipeline.formatFile(testFilePath, false);
             expect(context.changed).toBe(false);
             expect(context.executions[0].changed).toBe(false);
+            expect((await fs.readFile(testFilePath)).equals(before)).toBe(true);
         });
 
         it("should skip formatting files with // tsfmt-ignore comment", async () => {
@@ -568,6 +774,44 @@ describe("FormatterPipeline", () => {
     });
 
     describe("formatFiles", () => {
+        it("returns no contexts and performs no work for an empty file list", async () => {
+            const config: CoreConfig = {
+                ...ConfigDefaults.getDefaultConfig(),
+                indexGeneration: {enabled: true},
+                codeStyle: {enabled: false},
+                imports: {enabled: false},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+            };
+
+            const container = new Container();
+            ServiceRegistration.registerServices(container, config);
+            expect(await new FormatterPipeline(config, container).formatFiles([])).toEqual([]);
+        });
+
+        it("honors a custom formatter order when executing rules", async () => {
+            await fs.writeFile(testFilePath, "const value = 'test';\nconst other = 1;", "utf-8");
+
+            const config: CoreConfig = {
+                ...ConfigDefaults.getDefaultConfig(),
+                indexGeneration: {enabled: false},
+                formatterOrder: [FormatterOrder.ImportOrganization, FormatterOrder.CodeStyle],
+                codeStyle: {enabled: true, quoteStyle: "double"},
+                imports: {enabled: true, sortImports: true},
+                sorting: {enabled: false},
+                spacing: {enabled: false},
+            };
+
+            const container = new Container();
+            ServiceRegistration.registerServices(container, config);
+
+            const context = (await new FormatterPipeline(config, container).formatFiles([testFilePath]))[0];
+
+            expect(context.executions.length).toBeGreaterThan(0);
+            expect(context.executions[0].order).toBe(FormatterOrder.ImportOrganization);
+            expect(context.executions.some(execution => execution.order === FormatterOrder.CodeStyle)).toBe(true);
+        });
+
         it("should format multiple files", async () => {
             const file1 = path.join(tempDir, "file1.ts");
             const file2 = path.join(tempDir, "file2.ts");
@@ -599,12 +843,14 @@ describe("FormatterPipeline", () => {
         it("should format all files in a directory", async () => {
             const subDir = path.join(tempDir, "src");
             await fs.mkdir(subDir);
+            await fs.mkdir(path.join(subDir, "nested"));
 
             const file1 = path.join(subDir, "file1.ts");
             const file2 = path.join(subDir, "file2.tsx");
 
             await fs.writeFile(file1, "const a = 'test';", "utf-8");
             await fs.writeFile(file2, "const b = 'test';", "utf-8");
+            await fs.writeFile(path.join(subDir, "nested", "file3.ts"), "const c = 'test';", "utf-8");
 
             const config: CoreConfig = {
                 ...ConfigDefaults.getDefaultConfig(),

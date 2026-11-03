@@ -97,7 +97,7 @@ export class ASTAnalyzer {
     static extractFileDeclarationReferences(declaration: ts.Statement, availableDeclarations: Set<string>): Set<string> {
         // Skip import/export statements
         if (ts.isImportDeclaration(declaration) || ts.isImportEqualsDeclaration(declaration) || ts.isExportDeclaration(
-            declaration,
+            declaration
         )) {
             return new Set();
         }

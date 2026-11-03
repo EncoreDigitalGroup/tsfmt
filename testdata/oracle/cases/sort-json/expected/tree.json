@@ -1,0 +1,22 @@
+[
+    {
+        "path": "package.json",
+        "type": "file"
+    },
+    {
+        "path": "src",
+        "type": "directory"
+    },
+    {
+        "path": "src/a.ts",
+        "type": "file"
+    },
+    {
+        "path": "tsconfig.json",
+        "type": "file"
+    },
+    {
+        "path": "tsfmt.config.ts",
+        "type": "file"
+    }
+]

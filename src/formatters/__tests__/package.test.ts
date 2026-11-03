@@ -6,6 +6,11 @@ import {describe, expect, it} from "bun:test";
 import {sortExportsKeys} from "../package";
 
 describe("sortExportsKeys", () => {
+    it("passes falsy and non-object values through", () => {
+        expect(sortExportsKeys(null as any)).toBe(null);
+        expect(sortExportsKeys("target" as any)).toBe("target");
+    });
+
     it("orders types/import/require first inside a conditions object", () => {
         const result = sortExportsKeys({
             ".": {require: "./i.cjs", import: "./i.js", types: "./i.d.ts", custom: "./i.custom"},

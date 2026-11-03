@@ -11,6 +11,7 @@ import {CoreConfig} from "./ConfigTypes";
 import {ConfigValidator} from "./ConfigValidator";
 import {PRESETS, resolvePreset} from "./presets";
 import {tsfmt} from "./tsfmt";
+import {toPosixPath} from "../../shared";
 
 /** Configuration loader that handles TypeScript config files */
 export class ConfigLoader {
@@ -204,7 +205,7 @@ export default tsfmt({
             return config;
         } catch (error) {
             throw new Error(
-                `Failed to load ${this.CONFIG_FILE_NAME}: ${error instanceof Error ? error.message : String(error)}`,
+                `Failed to load ${this.CONFIG_FILE_NAME}: ${error instanceof Error ? error.message : String(error)}`
             );
         }
     }
@@ -249,7 +250,7 @@ export default tsfmt({
 
             return mergedConfig;
         } catch (error) {
-            console.error(`Error loading configuration from ${configPath}:`);
+            console.error(`Error loading configuration from ${toPosixPath(configPath)}:`);
             console.error(error instanceof Error ? error.message : String(error));
             console.error("Falling back to default configuration.");
 

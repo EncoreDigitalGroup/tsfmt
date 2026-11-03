@@ -24,6 +24,10 @@ describe("ClassMemberSortingRule", () => {
         return {...ConfigDefaults.getDefaultConfig()};
     }
 
+    function runWith(source: string, config: CoreConfig): string {
+        return run(source, "class.ts", config);
+    }
+
     describe("applyToContext", () => {
         it("reorders members and preserves the class body's indentation (never flattens to column 0)", () => {
             const input = `class Widget {
@@ -145,6 +149,65 @@ describe("ClassMemberSortingRule", () => {
             for (let i = 1; i < positions.length; i++) {
                 expect(positions[i - 1]).toBeLessThan(positions[i]);
             }
+        });
+
+        it("covers accessors, fallback class elements, visibility grouping, and disabled sorting", () => {
+            const input = `class C {
+    private zebra() {}
+    private alpha() {}
+    protected alpha() {}
+    public middle() {}
+    public zebraPublic() {}
+    public alphaPublic() {}
+    set value(next: number) {}
+    get value() { return 1; }
+    readonly [key: string]: unknown;
+}
+class Empty {}
+`;
+
+            const config = defaultConfig();
+            config.sorting = {
+                ...config.sorting,
+                classMembers: {
+                    ...config.sorting?.classMembers,
+                    enabled: true,
+                    groupByVisibility: true,
+                },
+            };
+
+            const result = runWith(input, config);
+            expect(result).toContain("get value");
+            expect(result).toContain("set value");
+            expect(result).toContain("[key: string]");
+
+            const disabled = {...config, sorting: {...config.sorting, classMembers: {enabled: false}}};
+            expect(runWith(input, disabled)).toBe(input);
+        });
+
+        it("orders same-type private members in both comparator directions", () => {
+            const config = defaultConfig();
+            config.sorting = {
+                ...config.sorting,
+                classMembers: {...config.sorting?.classMembers, enabled: true, groupByVisibility: true},
+            };
+
+            const container = new Container();
+            container.singleton<CoreConfig>(config);
+
+            const rule = new ClassMemberSortingRule(container) as ClassMemberSortingRule & {
+                compareMembers: (a: any, b: any, aType: number, bType: number) => number;
+            };
+
+            const member = {type: "instance_method", isPublic: false, isProtected: false, isPrivate: true, name: "a"};
+            const other = {...member, name: "b"};
+
+            expect(rule.compareMembers(member, other, 0, 0)).toBe(-1);
+            expect(rule.compareMembers(other, member, 0, 0)).toBe(1);
+
+            const unqualified = {...member, isPrivate: false};
+            expect(rule.compareMembers(member, unqualified, 0, 0)).toBe(-1);
+            expect(rule.compareMembers(unqualified, member, 0, 0)).toBe(1);
         });
     });
 });

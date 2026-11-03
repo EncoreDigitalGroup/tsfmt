@@ -5,7 +5,7 @@
 import fs from "fs";
 import path from "path";
 import {sortExportsKeys} from "../../formatters";
-import {DefaultSortOptions, SortOptions} from "../../shared";
+import {DefaultSortOptions, SortOptions, toPosixPath} from "../../shared";
 import {sortPackageJsonObject} from "./packageJsonSorter";
 
 export function sortPackageJson(packageObj: Record<string, any>, options: SortOptions = {}): Record<string, any> {
@@ -36,7 +36,9 @@ export function sortPackageFile(filePath?: string, options: SortOptions = {}): R
 
         return sortedPackageJson;
     } catch (error) {
-        console.error(`Error processing ${packagePath}:`, error);
+        console.error(`Error processing ${toPosixPath(packagePath)}:`, toPosixPath(
+            error instanceof Error ? error.message : String(error)
+        ));
 
         throw error;
     }

@@ -90,5 +90,15 @@ describe("LogicalOperatorPlacementRule", () => {
             const input = "const x = 1; // a || b";
             expect(run(input, "test.ts")).toBe(input);
         });
+
+        it("flushes a carried operator before a protected comment and reattaches a dangling operator", () => {
+            expect(run(["if (a ||", "// comment", "b) {}"].join("\n"), "test.ts")).toBe([
+                "if (a ||",
+                "// comment",
+                "b) {}",
+            ].join("\n"));
+
+            expect(run("const value = a ||", "test.ts")).toBe("const value = a ||");
+        });
     });
 });

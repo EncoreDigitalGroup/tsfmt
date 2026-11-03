@@ -1,0 +1,5 @@
+{
+    "version": "1.0.0",
+    "dependencies": {"zeta": "1.0.0", "alpha": "1.0.0"},
+    "name": "sort-json"
+}

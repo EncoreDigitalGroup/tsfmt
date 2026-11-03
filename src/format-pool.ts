@@ -13,6 +13,10 @@ export interface ParallelFormatResult {
     error?: string;
 }
 
+export type WorkerFactory = (scriptUrl: string) => Worker;
+
+export type WorkerTerminator = (worker: Worker) => void;
+
 function onceMessage(worker: Worker, shouldResolve: (event: MessageEvent) => boolean = () => true): Promise<MessageEvent> {
     return new Promise((resolve, reject) => {
         const onMessage = (event: MessageEvent) => {
@@ -29,13 +33,20 @@ function onceMessage(worker: Worker, shouldResolve: (event: MessageEvent) => boo
             reject(new Error(event.message));
         };
 
+        const onClose = () => {
+            cleanup();
+            reject(new Error("Format worker exited before responding"));
+        };
+
         const cleanup = () => {
             worker.removeEventListener("message", onMessage);
             worker.removeEventListener("error", onError);
+            worker.removeEventListener("close", onClose);
         };
 
         worker.addEventListener("message", onMessage);
         worker.addEventListener("error", onError);
+        worker.addEventListener("close", onClose);
     });
 }
 
@@ -105,25 +116,27 @@ export async function formatFilesInParallel(
     config: CoreConfig,
     dryRun: boolean,
     onFileStart: (filePath: string) => void,
+    workerFactory: WorkerFactory = scriptUrl => new Worker(scriptUrl),
+    terminateWorker: WorkerTerminator = worker => worker.terminate(),
 ): Promise<ParallelFormatResult[]> {
     const workerCount = getParallelWorkerCount(files, config);
     const workers: Worker[] = [];
     const filesToFormat = [...files];
     try {
         for (let i = 0; i < workerCount; i++) {
-            workers.push(new Worker(new URL("./format-worker.js", import.meta.url).href));
+            workers.push(workerFactory(new URL("./format-worker.js", import.meta.url).href));
         }
 
         await Promise.all(workers.map(worker => initWorker(worker, config)));
 
         const workerResults = await Promise.all(
-            workers.map(worker => formatWorkerFiles(worker, filesToFormat, dryRun, onFileStart)),
+            workers.map(worker => formatWorkerFiles(worker, filesToFormat, dryRun, onFileStart))
         );
 
         return workerResults.flat();
     } finally {
         for (const worker of workers) {
-            worker.terminate();
+            terminateWorker(worker);
         }
     }
 }

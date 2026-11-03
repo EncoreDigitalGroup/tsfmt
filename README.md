@@ -89,6 +89,41 @@ pass. A file you name must be `.ts`, `.tsx`, `.js`, or `.jsx`.
 config-file sorting, and index generation stay on the main thread. tsfmt starts at most three workers by default; configure `parallel.workers` for a different limit.
 Smaller batches run serially to avoid worker startup costs. Any other flag is an error — only `--dry`, `--no-gate`, and `--parallel` are recognized.
 
+## Testing and portability oracle
+
+Run the source test suite with Bun:
+
+```bash
+bun test src
+```
+
+Run the byte-level CLI oracle directly, or generate the disposable source-only coverage reports:
+
+```bash
+bun test src/__tests__/oracle
+bun run test:coverage
+```
+
+The oracle discovers data-only projects under `testdata/oracle/cases/`. For each case, it copies `input/` to a unique temporary project, runs the TypeScript reference CLI
+from the repository with that project as its working directory, and compares the exit code, raw stdout, raw stderr, complete directory/file manifest, and every resulting file
+byte.
+The only process-output substitution is the temporary project path, which becomes `<PROJECT_ROOT>`; no other output or file byte is normalized.
+
+Normal oracle mode is read-only: it must not rewrite `expected/` artifacts. If a reviewed behavior change intentionally changes the TypeScript reference behavior, update only
+the selected case after reviewing the resulting byte diff:
+
+```bash
+TSFMT_UPDATE_ORACLE=1 bun test src/__tests__/oracle --test-name-pattern "default-typescript-formatting"
+```
+
+Expected streams and `expected/files/` are generated from the TypeScript reference CLI. Do not hand-edit them to encode an assumption. CI rejects update mode. Paired serial and
+`--parallel` cases keep separate expected process streams because worker scheduling can change progress-line order; they must still produce the same exit code and filesystem
+bytes.
+
+Handwritten fixtures follow `.editorconfig` and use UTF-8, LF line endings, trimmed trailing whitespace, and no final newline. The corpus excludes raw CRLF, mixed line endings,
+trailing-whitespace, and invalid-UTF-8 input fixtures. Captured expected artifacts are the only byte-fixture exception and retain the exact CLI output, including final line
+feeds. Source coverage targets 100% of line, branch, and function behavior under `src/`; `scripts/` is outside that metric, and `coverage/` is disposable.
+
 ## Configuration
 
 tsfmt is zero-config by default. To customize it, add a `tsfmt.config.ts` file to your project root:

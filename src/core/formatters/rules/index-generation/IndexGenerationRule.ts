@@ -5,6 +5,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import {IndexGenerationConfig, IndexGenerationOptions} from "../../../config/ConfigTypes";
+import {toPosixPath} from "../../../../shared";
 import {BaseFormattingRule} from "../../BaseFormattingRule";
 import {FormatContext} from "../../FormatContext";
 
@@ -129,7 +130,7 @@ ${exports.join("\n")}
             const indexPath = path.join(dir, options.indexFileName);
             fs.writeFileSync(indexPath, content, "utf8");
         } catch (error) {
-            console.warn(`Warning: Failed to generate index for ${dir}: ${(error as Error).message}`);
+            console.warn(`Warning: Failed to generate index for ${toPosixPath(dir)}: ${toPosixPath((error as Error).message)}`);
         }
     }
 
@@ -154,7 +155,7 @@ ${exports.join("\n")}
 
             this.generateSingleDirectoryIndex(dir, skipPaths, options);
         } catch (error) {
-            console.warn(`Warning: Failed to process directory ${dir}: ${(error as Error).message}`);
+            console.warn(`Warning: Failed to process directory ${toPosixPath(dir)}: ${toPosixPath((error as Error).message)}`);
         }
     }
 
@@ -203,7 +204,7 @@ ${exports.join("\n")}
 
             return modules.sort();
         } catch (error) {
-            console.warn(`Warning: Failed to discover modules in ${srcDir}: ${(error as Error).message}`);
+            console.warn(`Warning: Failed to discover modules in ${toPosixPath(srcDir)}: ${toPosixPath((error as Error).message)}`);
 
             return [];
         }
@@ -219,7 +220,7 @@ ${exports}
 `;
             fs.writeFileSync(indexPath, content, "utf8");
         } catch (error) {
-            console.warn(`Warning: Failed to write main index file: ${(error as Error).message}`);
+            console.warn(`Warning: Failed to write main index file: ${toPosixPath((error as Error).message)}`);
         }
     }
 
@@ -257,7 +258,7 @@ ${exports}
                 }
             }
         } catch (error) {
-            console.warn(`Warning: Failed to generate index files: ${(error as Error).message}`);
+            console.warn(`Warning: Failed to generate index files: ${toPosixPath((error as Error).message)}`);
         }
     }
 

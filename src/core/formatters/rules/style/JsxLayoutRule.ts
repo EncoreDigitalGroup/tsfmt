@@ -187,10 +187,7 @@ export class JsxLayoutRule extends BaseFormattingRule {
             const openingLine = lineAt(ownOpening.getStart());
             const ancestor = jsxAncestor(node);
             const level = ancestor
-                ? (levels.get(ancestor.node)
-                    ?? emitted[lineAt(JsxLayoutRule.openingNode(ancestor.node).getStart())]
-                    ?? 0)
-                    + (ancestor.nestedInExpression ? 2 : 1)
+                ? levels.get(ancestor.node)! + (ancestor.nestedInExpression ? 2 : 1)
                 : emitted[openingLine] ?? 0;
             levels.set(node, level);
             visit(node, level);
@@ -297,7 +294,7 @@ export class JsxLayoutRule extends BaseFormattingRule {
                 if (this.hasLiteralJsxText(parent) || overlapsProtectedEdit(
                     parent.getStart(),
                     parent.getEnd(),
-                    comments,
+                    comments
                 )) {
                     return true;
                 }
@@ -345,7 +342,13 @@ export class JsxLayoutRule extends BaseFormattingRule {
             return true;
         }
 
-        return comments.some(comment => statement!.getStart() <= comment.start && comment.end <= statement!.getEnd());
+        for (const comment of comments) {
+            if (statement.getStart() <= comment.start && comment.end <= statement.getEnd()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private tagNameEnd(node: Node): number | undefined {

@@ -1,0 +1,10 @@
+[
+    {
+        "path": "package.json",
+        "type": "file"
+    },
+    {
+        "path": "tsfmt.config.ts",
+        "type": "file"
+    }
+]

@@ -4,7 +4,7 @@
  */
 import fs from "fs";
 import path from "path";
-import {DefaultSortOptions, SortOptions} from "../../shared";
+import {DefaultSortOptions, SortOptions, toPosixPath} from "../../shared";
 
 function sortObjectKeysAlphabetically(obj: Record<string, any>): Record<string, any> {
     if (typeof obj !== "object" || obj === null || Array.isArray(obj)) {
@@ -37,7 +37,9 @@ export function sortTsConfigFile(filePath?: string, options: SortOptions = {}): 
 
         return sortedTsConfig;
     } catch (error) {
-        console.error(`Error processing ${tsConfigPath}:`, error);
+        console.error(`Error processing ${toPosixPath(tsConfigPath)}:`, toPosixPath(
+            error instanceof Error ? error.message : String(error)
+        ));
 
         throw error;
     }

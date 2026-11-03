@@ -8,3 +8,4 @@ dist/*
 binaries/
 dist-npm/
 .npmrc
+/coverage/

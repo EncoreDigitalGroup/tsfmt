@@ -2,7 +2,7 @@
  * Copyright (c) 2026. Encore Digital Group.
  * All Rights Reserved.
  */
-import {describe, expect, it} from "bun:test";
+import {describe, expect, it, spyOn} from "bun:test";
 import {CoreConfig, ImportRestrictionRule} from "../ConfigTypes";
 import {ConfigValidator} from "../ConfigValidator";
 
@@ -99,6 +99,21 @@ describe("ConfigValidator", () => {
             expect(result.valid).toBe(false);
             expect(result.errors).toContain("Invalid parallel.workers: must be a positive integer.");
         });
+
+        it("should reject a non-object paths block", () => {
+            const result = ConfigValidator.validate({paths: "invalid" as any});
+
+            expect(result.valid).toBe(false);
+            expect(result.errors).toContain("Invalid paths: must be an object.");
+        });
+
+        it("should reject empty path patterns and accept omitted path arrays", () => {
+            const result = ConfigValidator.validate({paths: {include: [""]}});
+            const omitted = ConfigValidator.validate({paths: {}});
+
+            expect(result.errors).toContain("Invalid paths.include: must be an array of non-empty strings.");
+            expect(omitted.valid).toBe(true);
+        });
     });
 
     describe("validateOrThrow", () => {
@@ -122,6 +137,15 @@ describe("ConfigValidator", () => {
             };
 
             expect(() => ConfigValidator.validateOrThrow(config)).toThrow("Invalid configuration");
+        });
+
+        it("should print warnings for unusual but valid configuration", () => {
+            const warnSpy = spyOn(console, "warn").mockImplementation(() => undefined);
+
+            expect(() => ConfigValidator.validateOrThrow({codeStyle: {lineWidth: 250}})).not.toThrow();
+            expect(warnSpy).toHaveBeenCalledWith("Configuration warnings:");
+            expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("Unusual lineWidth: 250"));
+            warnSpy.mockRestore();
         });
     });
 
@@ -147,6 +171,45 @@ describe("ConfigValidator", () => {
 
             const errors = ConfigValidator.validateRestrictions(rules);
             expect(errors).toContain("Invalid restrictions.imports[0]: 'files' must be a non-empty array.");
+        });
+
+        it("should return an error when restrictions.imports is not an array", () => {
+            expect(ConfigValidator.validateRestrictions("invalid" as any)).toEqual([
+                "Invalid restrictions.imports: must be an array.",
+            ]);
+        });
+
+        it("should return an error for a rule that is not an object", () => {
+            expect(ConfigValidator.validateRestrictions([null as any])).toContain(
+                "Invalid restrictions.imports[0]: must be an object."
+            );
+        });
+
+        it("should return an error for non-string file patterns", () => {
+            const errors = ConfigValidator.validateRestrictions([{
+                files: ["", 4] as any,
+                forbid: [{pattern: "@/**", message: "No internal imports."}],
+            },]);
+
+            expect(errors).toContain("Invalid restrictions.imports[0]: 'files' must be a non-empty array.");
+        });
+
+        it("should return an error when forbid is not an array", () => {
+            const errors = ConfigValidator.validateRestrictions([{
+                files: ["src/**/*.ts"],
+                forbid: {} as any,
+            },]);
+
+            expect(errors).toContain("Invalid restrictions.imports[0]: 'forbid' must be an array.");
+        });
+
+        it("should return an error when a forbid entry is not an object", () => {
+            const errors = ConfigValidator.validateRestrictions([{
+                files: ["src/**/*.ts"],
+                forbid: [null as any],
+            },]);
+
+            expect(errors).toContain("Invalid restrictions.imports[0].forbid[0]: must be an object.");
         });
 
         it("should return an error for a rule with neither forbid nor allow entries", () => {
@@ -205,7 +268,7 @@ describe("ConfigValidator", () => {
 
             const errors = ConfigValidator.validateRestrictions(rules);
             expect(errors).toContain(
-                "Invalid restrictions.imports[0].forbid[0]: 'pattern' must be a non-empty string or array.",
+                "Invalid restrictions.imports[0].forbid[0]: 'pattern' must be a non-empty string or array."
             );
         });
     });

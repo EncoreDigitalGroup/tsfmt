@@ -71,10 +71,6 @@ export class FileDeclarationSortingRule extends BaseFormattingRule {
             return exported ? DeclarationType.ExportedClass : DeclarationType.Other;
         }
 
-        if (ts.isExportAssignment(node)) {
-            return DeclarationType.DefaultExport;
-        }
-
         return DeclarationType.Other;
     }
 
@@ -142,7 +138,7 @@ export class FileDeclarationSortingRule extends BaseFormattingRule {
             .sort((a, b) => a.originalIndex! - b.originalIndex!);
 
         const variablesAndDeclarations = declarations.filter(
-            declaration => !this.isConstantDeclaration(declaration.node),
+            declaration => !this.isConstantDeclaration(declaration.node)
         );
 
         return [...constants, ...this.sortFileDeclarations(variablesAndDeclarations)];

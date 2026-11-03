@@ -99,6 +99,38 @@ describe("ConfigLoader", () => {
             expect(result.codeStyle?.semicolons).toBe("never");
         });
 
+        it("should resolve external imports while evaluating a config", () => {
+            fs.writeFileSync(
+                configPath,
+                `const path = require("path");\nexport default {codeStyle: {quoteStyle: path.sep === "/" ? "single" : "double"}};`
+            );
+
+            const result = ConfigLoader.loadConfig(tempDir);
+
+            expect(result.codeStyle?.quoteStyle).toBe(path.sep === "/" ? "single" : "double");
+        });
+
+        it("should load a raw object export without the tsfmt helper", () => {
+            fs.writeFileSync(configPath, "module.exports = {codeStyle: {quoteStyle: 'single'}};");
+
+            const result = ConfigLoader.loadConfig(tempDir);
+
+            expect(result.codeStyle?.quoteStyle).toBe("single");
+            expect(result.codeStyle?.enabled).toBe(true);
+        });
+
+        it("should resolve relative imports from the config directory", () => {
+            fs.writeFileSync(path.join(tempDir, "config-values.js"), "module.exports = {quoteStyle: 'single'};");
+            fs.writeFileSync(
+                configPath,
+                `const values = require("./config-values.js");\nexport default {codeStyle: values};`
+            );
+
+            const result = ConfigLoader.loadConfig(tempDir);
+
+            expect(result.codeStyle?.quoteStyle).toBe("single");
+        });
+
         it("should apply a preset from a config file", () => {
             const configContent = `
                 import { tsfmt } from "tsfmt";
@@ -152,6 +184,17 @@ describe("ConfigLoader", () => {
             consoleSpy.mockRestore();
         });
 
+        it("should fall back to defaults when the config export is not an object", () => {
+            fs.writeFileSync(configPath, "export default 42;");
+
+            const consoleSpy = spyOn(console, "error").mockImplementation(() => undefined);
+            const result = ConfigLoader.loadConfig(tempDir);
+
+            expect(result).toEqual(ConfigDefaults.getDefaultConfig());
+            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Error loading configuration"));
+            consoleSpy.mockRestore();
+        });
+
         it("should validate config by default", () => {
             const invalidConfig = {codeStyle: {quoteStyle: "invalid"}};
             fs.writeFileSync(configPath, `export default ${JSON.stringify(invalidConfig)};`);
@@ -160,6 +203,17 @@ describe("ConfigLoader", () => {
             const result = ConfigLoader.loadConfig(tempDir);
             expect(result).toEqual(ConfigDefaults.getDefaultConfig());
             expect(consoleSpy).toHaveBeenCalled();
+            consoleSpy.mockRestore();
+        });
+
+        it("should fall back to defaults for malformed paths", () => {
+            fs.writeFileSync(configPath, "export default {paths: 'not-an-object'};");
+
+            const consoleSpy = spyOn(console, "error").mockImplementation(() => undefined);
+            const result = ConfigLoader.loadConfig(tempDir);
+
+            expect(result).toEqual(ConfigDefaults.getDefaultConfig());
+            expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Error loading configuration"));
             consoleSpy.mockRestore();
         });
 
@@ -279,6 +333,19 @@ describe("ConfigLoader", () => {
             ConfigLoader.loadConfig(tempDir);
             expect(readSpy).toHaveBeenCalled();
             readSpy.mockRestore();
+        });
+
+        it("should load the config when its modification time cannot be read", () => {
+            fs.writeFileSync(configPath, "export default {codeStyle: {quoteStyle: 'single'}};");
+
+            const statSpy = spyOn(fs, "statSync").mockImplementation(() => {
+                throw new Error("stat failed");
+            });
+
+            const result = ConfigLoader.loadConfig(tempDir);
+
+            expect(result.codeStyle?.quoteStyle).toBe("single");
+            statSpy.mockRestore();
         });
     });
 });

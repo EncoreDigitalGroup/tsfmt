@@ -1,0 +1,34 @@
+[
+    {
+        "path": "package.json",
+        "type": "file"
+    },
+    {
+        "path": "src",
+        "type": "directory"
+    },
+    {
+        "path": "src/a.ts",
+        "type": "file"
+    },
+    {
+        "path": "src/index.ts",
+        "type": "file"
+    },
+    {
+        "path": "src/nested",
+        "type": "directory"
+    },
+    {
+        "path": "src/nested/b.ts",
+        "type": "file"
+    },
+    {
+        "path": "src/nested/index.ts",
+        "type": "file"
+    },
+    {
+        "path": "tsfmt.config.ts",
+        "type": "file"
+    }
+]

@@ -43,9 +43,11 @@ export class ConfigValidator {
             if (config.codeStyle.enabled && config.codeStyle.quoteStyle) {
                 if (!ConfigTypes.isValidQuoteStyle(config.codeStyle.quoteStyle)) {
                     errors.push(
-                        `Invalid quoteStyle: ${config.codeStyle.quoteStyle}. Must be ${ConfigTypes.getQuoteStyleOptions().map(s => `'${s}'`).join(
+                        `Invalid quoteStyle: ${config.codeStyle.quoteStyle}. Must be ${ConfigTypes.getQuoteStyleOptions().map(
+                            s => `'${s}'`,
+                        ).join(
                             " or ",
-                        )}.`,
+                        )}.`
                     );
                 }
             }
@@ -53,9 +55,11 @@ export class ConfigValidator {
             if (config.codeStyle.enabled && config.codeStyle.semicolons) {
                 if (!ConfigTypes.isValidSemicolonOption(config.codeStyle.semicolons)) {
                     errors.push(
-                        `Invalid semicolons: ${config.codeStyle.semicolons}. Must be ${ConfigTypes.getSemicolonOptions().map(s => `'${s}'`).join(
+                        `Invalid semicolons: ${config.codeStyle.semicolons}. Must be ${ConfigTypes.getSemicolonOptions().map(
+                            s => `'${s}'`,
+                        ).join(
                             " or ",
-                        )}.`,
+                        )}.`
                     );
                 }
             }
@@ -84,16 +88,20 @@ export class ConfigValidator {
                     errors.push(
                         `Invalid group in groupOrder: ${invalidGroups.join(", ")}. Valid groups: ${validGroups.join(
                             ", ",
-                        )}`,
+                        )}`
                     );
                 }
             }
         }
 
         // Validate paths config
-        if (config.paths) {
-            this.validatePathsArray(config.paths, "include", errors);
-            this.validatePathsArray(config.paths, "exclude", errors);
+        if (config.paths !== undefined) {
+            if (typeof config.paths !== "object" || config.paths === null || Array.isArray(config.paths)) {
+                errors.push("Invalid paths: must be an object.");
+            } else {
+                this.validatePathsArray(config.paths, "include", errors);
+                this.validatePathsArray(config.paths, "exclude", errors);
+            }
         }
 
         if (config.parallel?.workers !== undefined && (!Number.isInteger(config.parallel.workers) || config.parallel.workers < 1)) {
@@ -134,8 +142,22 @@ export class ConfigValidator {
     static validateRestrictions(imports: ImportRestrictionRule[]): string[] {
         const errors: string[] = [];
 
+        if (!Array.isArray(imports)) {
+            return ["Invalid restrictions.imports: must be an array."];
+        }
+
         imports.forEach((rule, i) => {
-            if (!Array.isArray(rule.files) || rule.files.length === 0) {
+            if (typeof rule !== "object" || rule === null || Array.isArray(rule)) {
+                errors.push(`Invalid restrictions.imports[${i}]: must be an object.`);
+
+                return;
+            }
+
+            const filesValid = Array.isArray(rule.files)
+                && rule.files.length > 0
+                && rule.files.every(file => typeof file === "string" && file.length > 0);
+
+            if (!filesValid) {
                 errors.push(`Invalid restrictions.imports[${i}]: 'files' must be a non-empty array.`);
             }
 
@@ -147,7 +169,7 @@ export class ConfigValidator {
 
             if (rule.allow !== undefined) {
                 const allowOk = Array.isArray(rule.allow) && rule.allow.length > 0 && rule.allow.every(
-                    p => typeof p === "string" && p.length > 0,
+                    p => typeof p === "string" && p.length > 0
                 );
 
                 if (!allowOk) {
@@ -155,20 +177,30 @@ export class ConfigValidator {
                 }
             }
 
-            (rule.forbid ?? []).forEach((entry, j) => {
+            if (rule.forbid !== undefined && !Array.isArray(rule.forbid)) {
+                errors.push(`Invalid restrictions.imports[${i}]: 'forbid' must be an array.`);
+            }
+
+            (Array.isArray(rule.forbid) ? rule.forbid : []).forEach((entry, j) => {
+                if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+                    errors.push(`Invalid restrictions.imports[${i}].forbid[${j}]: must be an object.`);
+
+                    return;
+                }
+
                 const patternOk = typeof entry.pattern === "string"
                     ? entry.pattern.length > 0
                     : Array.isArray(entry.pattern) && entry.pattern.length > 0;
 
                 if (!patternOk) {
                     errors.push(
-                        `Invalid restrictions.imports[${i}].forbid[${j}]: 'pattern' must be a non-empty string or array.`,
+                        `Invalid restrictions.imports[${i}].forbid[${j}]: 'pattern' must be a non-empty string or array.`
                     );
                 }
 
                 if (typeof entry.message !== "string" || entry.message.length === 0) {
                     errors.push(
-                        `Invalid restrictions.imports[${i}].forbid[${j}]: 'message' must be a non-empty string.`,
+                        `Invalid restrictions.imports[${i}].forbid[${j}]: 'message' must be a non-empty string.`
                     );
                 }
             });

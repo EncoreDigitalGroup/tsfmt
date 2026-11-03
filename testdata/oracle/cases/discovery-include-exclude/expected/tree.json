@@ -1,0 +1,38 @@
+[
+    {
+        "path": "build",
+        "type": "directory"
+    },
+    {
+        "path": "build/pkg",
+        "type": "directory"
+    },
+    {
+        "path": "build/pkg/hidden.ts",
+        "type": "file"
+    },
+    {
+        "path": "keep.ts",
+        "type": "file"
+    },
+    {
+        "path": "package.json",
+        "type": "file"
+    },
+    {
+        "path": "skip",
+        "type": "directory"
+    },
+    {
+        "path": "skip/ignored.ts",
+        "type": "file"
+    },
+    {
+        "path": "skip/keep.ts",
+        "type": "file"
+    },
+    {
+        "path": "tsfmt.config.ts",
+        "type": "file"
+    }
+]

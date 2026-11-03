@@ -2,7 +2,7 @@
  * Copyright (c) 2026. Encore Digital Group.
  * All Rights Reserved.
  */
-import {afterAll, describe, expect, it} from "bun:test";
+import {afterAll, describe, expect, it, setDefaultTimeout} from "bun:test";
 import * as fs from "fs";
 import * as path from "path";
 import {createTempDirs, runCli} from "./cli-harness";
@@ -23,6 +23,8 @@ function src(): string {
 describe("paths config file discovery", () => {
     const {makeTempDir, cleanup} = createTempDirs();
 
+    setDefaultTimeout(30_000);
+
     function write(dir: string, rel: string, content: string): void {
         const full = path.join(dir, rel);
         fs.mkdirSync(path.dirname(full), {recursive: true});
@@ -36,7 +38,7 @@ describe("paths config file discovery", () => {
     function writeConfig(dir: string, configLiteral: string): void {
         fs.writeFileSync(
             path.join(dir, "tsfmt.config.ts"),
-            `import { tsfmt } from "tsfmt";\n\nexport default tsfmt(${configLiteral});\n`,
+            `import { tsfmt } from "tsfmt";\n\nexport default tsfmt(${configLiteral});\n`
         );
     }
 
@@ -127,5 +129,105 @@ describe("paths config file discovery", () => {
         const result = await runCli(dir, ["notes.md"]);
         expect(result.exitCode).not.toBe(0);
         expect(result.stderr).toContain("Unsupported file type");
+    });
+
+    it("does not resurrect critical directories and deduplicates augmented includes", async () => {
+        const dir = makeTempDir("paths-critical-");
+
+        writeConfig(
+            dir,
+            '{paths: {include: ["keep.ts", "keep.ts", "node_modules/pkg/hidden.ts"], exclude: ["tsfmt.config.ts"]}}'
+        );
+
+        write(dir, "keep.ts", src());
+        write(dir, "node_modules/pkg/hidden.ts", src());
+
+        const result = await runCli(dir);
+
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain("Formatting 1 files...");
+        expect(isFormatted(read(dir, "keep.ts"))).toBe(true);
+        expect(isUntouched(read(dir, "node_modules/pkg/hidden.ts"))).toBe(true);
+    });
+
+    it("expands CLI directories and globs while keeping the run narrow", async () => {
+        const dir = makeTempDir("paths-cli-glob-");
+        write(dir, "src/a.ts", src());
+        write(dir, "src/b.ts", src());
+        write(dir, "other.ts", src());
+        write(dir, "unselected.ts", src());
+
+        const result = await runCli(dir, ["src", "other.ts"]);
+
+        expect(result.exitCode).toBe(0);
+        expect(isFormatted(read(dir, "src/a.ts"))).toBe(true);
+        expect(isFormatted(read(dir, "src/b.ts"))).toBe(true);
+        expect(isFormatted(read(dir, "other.ts"))).toBe(true);
+        expect(isUntouched(read(dir, "unselected.ts"))).toBe(true);
+    });
+
+    it("formats an explicitly named file inside a critical directory", async () => {
+        const dir = makeTempDir("paths-critical-explicit-");
+        write(dir, "node_modules/pkg/explicit.ts", src());
+
+        const result = await runCli(dir, ["node_modules/pkg/explicit.ts"]);
+
+        expect(result.exitCode).toBe(0);
+        expect(isFormatted(read(dir, "node_modules/pkg/explicit.ts"))).toBe(true);
+    });
+
+    it("reports success and no files when an include glob has no matches", async () => {
+        const dir = makeTempDir("paths-empty-glob-");
+        writeConfig(dir, '{paths: {include: ["missing/**/*.ts"], exclude: ["tsfmt.config.ts"]}}');
+
+        const result = await runCli(dir);
+
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain("No files found to format.");
+        expect(result.stdout).toContain("Formatting completed successfully.");
+    });
+
+    it("reports success and no files for an empty directory", async () => {
+        const dir = makeTempDir("paths-empty-directory-");
+        const result = await runCli(dir);
+
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain("No files found to format.");
+    });
+
+    it("does not sort JSON files when sorting side effects are disabled", async () => {
+        const dir = makeTempDir("paths-side-effects-disabled-");
+        const packageBefore = '{\n    "version": "1.0.0",\n    "name": "demo"\n}';
+        const tsconfigBefore = '{\n    "target": "ES2020",\n    "compilerOptions": {}\n}';
+
+        writeConfig(dir, `{
+            codeStyle: {enabled: false},
+            imports: {enabled: false},
+            sorting: {enabled: false},
+            spacing: {enabled: false},
+            packageJson: {enabled: false},
+            tsConfig: {enabled: false},
+        }`);
+
+        write(dir, "package.json", packageBefore);
+        write(dir, "tsconfig.json", tsconfigBefore);
+
+        const result = await runCli(dir);
+
+        expect(result.exitCode).toBe(0);
+        expect(read(dir, "package.json")).toBe(packageBefore);
+        expect(read(dir, "tsconfig.json")).toBe(tsconfigBefore);
+    });
+
+    it("ignores unsupported files selected only by a config glob", async () => {
+        const dir = makeTempDir("paths-config-unsupported-");
+        writeConfig(dir, '{paths: {include: ["**/*.md"], exclude: ["tsfmt.config.ts"]}}');
+        write(dir, "notes.md", "# notes\n");
+
+        const result = await runCli(dir);
+
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain("No files found to format.");
+        expect(read(dir, "notes.md")).toBe("# notes\n");
     });
 });

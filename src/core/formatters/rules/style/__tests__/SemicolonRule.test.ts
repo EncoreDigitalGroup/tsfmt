@@ -150,5 +150,19 @@ describe("SemicolonRule", () => {
 
             expect(result).not.toContain("{value;}");
         });
+
+        it("does not keep a semicolon edit that leaves syntax diagnostics", () => {
+            const input = "const value = ;\n";
+            const config = {codeStyle: {enabled: true, semicolons: "always"}} as CoreConfig;
+            expect(run(input, "test.ts", config)).toBe(input);
+
+            const container = new Container();
+            container.singleton<CoreConfig>(config);
+
+            const context = new FormatContext("const value = 1\n", "test.ts");
+            (context.project as any).getProgram = () => ({getSyntacticDiagnostics: () => [{}]});
+            new SemicolonRule(container).applyToContext(context);
+            expect(context.getText()).toBe("const value = 1\n");
+        });
     });
 });

@@ -16,6 +16,8 @@ export default tsfmt({
     paths: {
         exclude: [
             "scripts/tsfmt-bin.js",
+            "testdata/oracle/cases/**/input/**",
+            "testdata/oracle/cases/**/expected/**",
         ],
     },
 });

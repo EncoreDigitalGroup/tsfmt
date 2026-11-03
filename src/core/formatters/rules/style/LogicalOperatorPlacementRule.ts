@@ -134,8 +134,6 @@ export class LogicalOperatorPlacementRule extends BaseFormattingRule {
         if (pending !== "") {
             if (result.length > 0) {
                 result[result.length - 1] = result[result.length - 1] + " " + pending;
-            } else {
-                result.push(pending);
             }
         }
 

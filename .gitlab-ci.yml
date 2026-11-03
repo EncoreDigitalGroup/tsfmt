@@ -48,7 +48,12 @@ test:
         COMMIT_BUILD: "false"
     script:
         - bun install --frozen-lockfile
+        - test "${TSFMT_UPDATE_ORACLE:-}" != "1"
         - bun test
+        - bun run test:coverage
+    artifacts:
+        paths:
+            - coverage/lcov.info
     rules:
         -   if: $CI_PIPELINE_SOURCE == "merge_request_event"
         -   if: $CI_PIPELINE_SOURCE == "web"

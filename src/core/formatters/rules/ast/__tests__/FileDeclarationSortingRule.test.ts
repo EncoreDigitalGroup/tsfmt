@@ -24,6 +24,10 @@ describe("FileDeclarationSortingRule", () => {
         return {...ConfigDefaults.getDefaultConfig()};
     }
 
+    function runWith(source: string, config: CoreConfig): string {
+        return run(source, "file.ts", config);
+    }
+
     describe("applyToContext", () => {
         it("reorders top-level declarations according to the configured type order", () => {
             const input = `function helper() {
@@ -170,7 +174,7 @@ export interface Alpha {
             // at the top of the file (it must sit with the enum, after the interface).
             expect(result.split("Copyright (c) 2026").length - 1).toBe(1);
             expect(result.indexOf("/** Doc for Zebra enum. */")).toBeGreaterThan(
-                result.indexOf("export interface Alpha"),
+                result.indexOf("export interface Alpha")
             );
 
             // Re-formatting is a no-op.
@@ -269,6 +273,41 @@ function helper() {
             expect(result.indexOf("function helper")).toBeLessThan(result.indexOf("const MIXED_URL"));
             expect(result.indexOf("function helper")).toBeLessThan(result.indexOf("let mutableUrl"));
             expect(result.indexOf("function helper")).toBeLessThan(result.indexOf("var legacyUrl"));
+        });
+
+        it("covers exported classes, export assignments, import-equals, other statements, and disabled sorting", () => {
+            const input = `import values = require("values");
+;
+export const value = 1;
+export class Service {}
+export = Service;
+namespace Utilities {}
+`;
+
+            const result = runWith(input, defaultConfig());
+            expect(result).toContain('import values = require("values");');
+            expect(result).toContain("export class Service {}");
+            expect(result).toContain("export = Service;");
+            expect(result).toContain("namespace Utilities {}");
+
+            const disabled = {
+                ...defaultConfig(),
+                sorting: {...defaultConfig().sorting, fileDeclarations: {enabled: false}},
+            };
+
+            expect(runWith(input, disabled)).toBe(input);
+        });
+
+        it("does nothing when a file contains only imports and empty statements", () => {
+            const input = 'import values = require("values");\n;\n';
+            expect(runWith(input, defaultConfig())).toBe(input);
+        });
+
+        it("keeps imports ahead of reordered declarations", () => {
+            const input = 'import {value} from "value";\nfunction helper() { return value; }\ninterface Options {}\n';
+            const result = runWith(input, defaultConfig());
+            expect(result.indexOf("import {value}")).toBeLessThan(result.indexOf("interface Options"));
+            expect(result.indexOf("interface Options")).toBeLessThan(result.indexOf("function helper"));
         });
     });
 });

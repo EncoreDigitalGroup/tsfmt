@@ -4,6 +4,7 @@ import * as path from "path";
 import "reflect-metadata";
 import {ConfigDefaults, ConfigLoader, ConfigValidator, Container, CoreConfig, FormatterPipeline, RestrictionChecker, ServiceRegistration, sortPackageFile, sortTsConfigFile} from "./core";
 import {formatFilesInParallel, MINIMUM_PARALLEL_FILES, ParallelFormatResult} from "./format-pool";
+import {toPosixPath} from "./shared";
 
 /** Check if a path is a supported file type */
 function isSupportedFile(filePath: string): boolean {
@@ -31,11 +32,13 @@ function discoverTargetFiles(cwd: string, config: CoreConfig, cliPaths: string[]
     const jsGlob = ConfigDefaults.getDefaultJavaScriptIncludePatterns()[0];
     const {include = [], exclude = []} = config.paths ?? {};
     const dedupeSupported = (files: string[]): string[] => [...new Set(files)].filter(isSupportedFile);
+    const orderedGlob = (pattern: string, options: glob.GlobOptionsWithFileTypesFalse): string[] => glob.sync(pattern, options)
+        .sort((left, right) => left < right ? 1 : left > right ? -1 : 0);
 
     // Config-driven mode: augmenting full scan. An empty `include` adds nothing back, giving the plain `tsfmt .` scan.
     if (cliPaths.length === 0) {
-        const base = glob.sync(jsGlob, {cwd, ignore: [...exclude, ...criticalExcludes], absolute: true});
-        const added = include.flatMap(p => glob.sync(p, {cwd, ignore: criticalExcludes, absolute: true}));
+        const base = orderedGlob(jsGlob, {cwd, ignore: [...exclude, ...criticalExcludes], absolute: true});
+        const added = include.flatMap(p => orderedGlob(p, {cwd, ignore: criticalExcludes, absolute: true}));
         return dedupeSupported([...base, ...added]);
     }
 
@@ -53,11 +56,11 @@ function discoverTargetFiles(cwd: string, config: CoreConfig, cliPaths: string[]
 
             results.push(abs);
         } else if (stat?.isDirectory()) {
-            results.push(...glob.sync(jsGlob, {cwd: abs, ignore: criticalExcludes, absolute: true}));
+            results.push(...orderedGlob(jsGlob, {cwd: abs, ignore: criticalExcludes, absolute: true}));
         } else if (hasGlobMagic(p)) {
-            results.push(...glob.sync(p, {cwd, ignore: criticalExcludes, absolute: true}));
+            results.push(...orderedGlob(p, {cwd, ignore: criticalExcludes, absolute: true}));
         } else {
-            console.error(`Error: Target "${abs}" does not exist.`);
+            console.error(`Error: Target "${toPosixPath(abs)}" does not exist.`);
             process.exit(1);
         }
     }
@@ -109,20 +112,20 @@ async function formatDirectory(
             files,
             config,
             dryRun,
-            file => console.log(`Formatting: ${path.relative(targetDir, file)}`),
+            file => console.log(`Formatting: ${toPosixPath(path.relative(targetDir, file))}`)
         )
         : await formatFilesSerially(
-                files,
-                pipeline,
-                dryRun,
-                file => console.log(`Formatting: ${path.relative(targetDir, file)}`),
-            );
+            files,
+            pipeline,
+            dryRun,
+            file => console.log(`Formatting: ${toPosixPath(path.relative(targetDir, file))}`)
+        );
 
     let formattedCount = 0;
 
     for (const result of results) {
         if (result.error) {
-            console.error(`Error formatting file ${result.filePath}:`, result.error);
+            console.error(`Error formatting file ${toPosixPath(result.filePath)}:`, result.error);
             continue;
         }
 
@@ -162,7 +165,7 @@ function runRestrictionGate(files: string[], config: CoreConfig, configDir: stri
     if (violations.length > 0) {
         for (const v of violations) {
             console.error(
-                `${path.relative(configDir, v.filePath)}:${v.line}:${v.column}  ${v.message}  (imports "${v.specifier}")`,
+                `${toPosixPath(path.relative(configDir, v.filePath))}:${v.line}:${v.column}  ${v.message}  (imports "${v.specifier}")`
             );
         }
 
@@ -216,7 +219,7 @@ async function main(): Promise<void> {
         if (config.packageJson?.enabled) {
             const packagePath = path.join(cwd, "package.json");
             if (fs.existsSync(packagePath)) {
-                console.log(`📦  Processing ${packagePath}...`);
+                console.log(`📦  Processing ${toPosixPath(packagePath)}...`);
 
                 sortPackageFile(packagePath, {
                     customSortOrder: config.packageJson.customSortOrder,
@@ -230,7 +233,7 @@ async function main(): Promise<void> {
         if (config.tsConfig?.enabled) {
             const tsconfigPath = path.join(cwd, "tsconfig.json");
             if (fs.existsSync(tsconfigPath)) {
-                console.log(`🔧  Processing ${tsconfigPath}...`);
+                console.log(`🔧  Processing ${toPosixPath(tsconfigPath)}...`);
 
                 sortTsConfigFile(tsconfigPath, {
                     indentation: config.tsConfig.indentation,

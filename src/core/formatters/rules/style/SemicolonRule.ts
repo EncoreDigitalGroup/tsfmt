@@ -95,11 +95,6 @@ export class SemicolonRule extends BaseFormattingRule {
             .reduce((text, change) => change.type === "add"
                 ? text.slice(0, change.pos) + ";" + text.slice(change.pos)
                 : text.slice(0, change.pos) + text.slice(change.end), original);
-
-        if (proposed === original) {
-            return;
-        }
-
         context.sourceFile.replaceWithText(proposed);
 
         if (context.project.getProgram().getSyntacticDiagnostics(context.sourceFile).length > 0) {

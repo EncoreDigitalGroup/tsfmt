@@ -1,0 +1,12 @@
+📦  Processing <PROJECT_ROOT>/package.json...
+🔧  Processing <PROJECT_ROOT>/tsconfig.json...
+Formatting 7 files...
+Formatting: src/source-corpus.ts
+Formatting: src/helper.js
+Formatting: src/cycle-b.ts
+Formatting: src/cycle-a.ts
+Formatting: src/component.tsx
+Formatting: src/component.jsx
+Formatting: src/bom.ts
+Formatted 7 of 7 files.
+Formatting completed successfully.

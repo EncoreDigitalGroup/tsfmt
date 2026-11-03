@@ -22,7 +22,8 @@
         "format": "bun src/cli.ts",
         "prepack": "bun scripts/build.ts --types-only",
         "publish": "bun scripts/build.ts --publish",
-        "test": "bun test"
+        "test": "bun test",
+        "test:coverage": "bun test src --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage"
     },
     "types": "dist/public.d.ts",
     "exports": {

@@ -120,6 +120,93 @@ export class ReadableLayoutRule extends BaseFormattingRule {
         return node.getChildren().find(child => child.getKind() === kind && child.getStart() > after);
     }
 
+    private lineIndent(source: string, starts: number[], position: number): string {
+        const start = starts[this.lineAt(starts, position)] ?? 0;
+        return source.slice(start, position).match(/^[ \t]*/)?.[0] ?? "";
+    }
+
+    private inlineText(source: string): string {
+        return source.replace(/\s+/g, " ").trim();
+    }
+
+    private indentUnit(): string {
+        const config = this.getCodeStyleConfig();
+        return config?.indentStyle === "tab" ? "\t" : " ".repeat(config?.indentWidth ?? 4);
+    }
+
+    private separator(source: string, element: Node, boundary: number, fallback: string): string {
+        const between = source.slice(element.getEnd(), boundary);
+        const match = between.match(/[;,]/);
+        return match?.[0] ?? fallback;
+    }
+
+    private renderTypeLiteral(typeLiteral: Node, source: string, baseIndent: string): string {
+        const members = typeLiteral.asKindOrThrow(SyntaxKind.TypeLiteral).getMembers();
+        const memberIndent = baseIndent + this.indentUnit() + this.indentUnit();
+        const closingIndent = baseIndent + this.indentUnit();
+        const lines = members.map((member, index) => {
+            const text = this.inlineText(source.slice(member.getStart(), member.getEnd()));
+            const separator = index + 1 < members.length && !/[;,]$/.test(text) ? ";" : "";
+            return memberIndent + text + separator;
+        });
+
+        return `{\n${lines.join("\n")}\n${closingIndent}}`;
+    }
+
+    /** Normalize malformed multiline type arguments before wrapping ordinary expressions. */
+    private formatMultilineTypeArguments(context: FormatContext, source: string, starts: number[]): void {
+        const edits: LayoutEdit[] = [];
+
+        for (const node of context.sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+            const typeArgumented = node as Node & { getTypeArguments(): Node[]; };
+            const typeArguments = typeArgumented.getTypeArguments();
+            const typeLiteralIndex = typeArguments.findIndex(argument => argument.getKind() === SyntaxKind.TypeLiteral);
+            const open = this.directDelimiter(node, SyntaxKind.LessThanToken);
+            const close = open ? this.directDelimiter(node, SyntaxKind.GreaterThanToken, open.getStart()) : undefined;
+            if (typeLiteralIndex === -1 || !open || !close || !this.hasLineBreak(
+                source,
+                open.getStart(),
+                close.getEnd()
+            )) {
+                continue;
+            }
+
+            const baseIndent = this.lineIndent(source, starts, node.getStart());
+            const before = typeArguments.slice(0, typeLiteralIndex)
+                .map(argument => this.inlineText(source.slice(argument.getStart(), argument.getEnd())));
+
+            const after = typeArguments.slice(typeLiteralIndex + 1)
+                .map(argument => this.inlineText(source.slice(argument.getStart(), argument.getEnd())));
+
+            const typeLiteral = this.renderTypeLiteral(typeArguments[typeLiteralIndex], source, baseIndent);
+            const argumentsText = [...before, typeLiteral, ...after].join(", ");
+
+            edits.push({start: open.getStart(), end: close.getEnd(), replacement: `<${argumentsText}>`});
+
+            const firstArgument = node.getArguments()[0];
+            const callOpen = this.directDelimiter(node, SyntaxKind.OpenParenToken, close.getStart());
+            if (firstArgument?.getKind() === SyntaxKind.ObjectLiteralExpression && callOpen) {
+                edits.push({
+                    start: close.getEnd(),
+                    end: firstArgument.getStart(),
+                    replacement: `(\n${baseIndent}${this.indentUnit()}`,
+                });
+            }
+        }
+
+        if (edits.length === 0) {
+            return;
+        }
+
+        const proposed = edits.sort((left, right) => right.start - left.start)
+            .reduce((text, edit) => text.slice(0, edit.start) + edit.replacement + text.slice(edit.end), source);
+        context.sourceFile.replaceWithText(proposed);
+
+        if (context.project.getProgram().getSyntacticDiagnostics(context.sourceFile).length > 0) {
+            context.sourceFile.replaceWithText(source);
+        }
+    }
+
     private isOwnedByDestructuredParam(parameters: Node[]): boolean {
         if (parameters.length !== 1) {
             return false;
@@ -218,11 +305,6 @@ export class ReadableLayoutRule extends BaseFormattingRule {
                 || candidate.elements[0].getKind() === SyntaxKind.TypeLiteral);
     }
 
-    private lineIndent(source: string, starts: number[], position: number): string {
-        const start = starts[this.lineAt(starts, position)] ?? 0;
-        return source.slice(start, position).match(/^[ \t]*/)?.[0] ?? "";
-    }
-
     private renderCandidate(
         candidate: Candidate,
         baseIndent: string,
@@ -245,8 +327,12 @@ export class ReadableLayoutRule extends BaseFormattingRule {
             return;
         }
 
-        const original = context.getText();
+        const initial = context.getText();
         const lineWidth = config.lineWidth ?? 120;
+        const initialStarts = this.lineStarts(initial);
+        this.formatMultilineTypeArguments(context, initial, initialStarts);
+
+        const original = context.getText();
         const starts = this.lineStarts(original);
         const comments: ProtectedRange[] = getCommentRanges(context);
         const candidates: Candidate[] = [];
@@ -274,20 +360,6 @@ export class ReadableLayoutRule extends BaseFormattingRule {
                 && candidate.node.asKindOrThrow(SyntaxKind.ObjectLiteralExpression).getProperties()
                 .some(property => property.getKind() === SyntaxKind.SpreadAssignment);
         });
-
-        for (const candidate of triggered) {
-            const isSingleObjectArgument = this.isSingleObjectArgument(candidate);
-            if (isSingleObjectArgument && !triggered.some(
-                child => child.start === candidate.elements[0].getStart() && child.end === candidate.elements[0].getEnd()
-            )) {
-                const child = candidates.find(childCandidate => childCandidate.start === candidate.elements[0].getStart()
-                    && childCandidate.end === candidate.elements[0].getEnd());
-
-                if (child) {
-                    triggered.push(child);
-                }
-            }
-        }
 
         const roots: Candidate[] = [];
 
@@ -374,11 +446,6 @@ export class ReadableLayoutRule extends BaseFormattingRule {
         return trailingCommas === "all" || trailingCommas === "es5" && objectLiteral ? "," : "";
     }
 
-    private indentUnit(): string {
-        const config = this.getCodeStyleConfig();
-        return config?.indentStyle === "tab" ? "\t" : " ".repeat(config?.indentWidth ?? 4);
-    }
-
     private renderConditional(
         candidate: Candidate,
         baseIndent: string,
@@ -443,12 +510,6 @@ export class ReadableLayoutRule extends BaseFormattingRule {
             + branchIndent
             + ": "
             + whenFalse;
-    }
-
-    private separator(source: string, element: Node, boundary: number, fallback: string): string {
-        const between = source.slice(element.getEnd(), boundary);
-        const match = between.match(/[;,]/);
-        return match?.[0] ?? fallback;
     }
 
     private renderList(

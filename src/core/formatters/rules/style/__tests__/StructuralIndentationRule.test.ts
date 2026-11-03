@@ -112,6 +112,40 @@ describe("StructuralIndentationRule", () => {
             expect(runWith(input, "test.ts", cfg)).toBe(golden);
         });
 
+        it("indents a false-branch call from the ternary branch level", () => {
+            const input = [
+                "function format(parallel: boolean) {",
+                "const result = parallel",
+                "? await formatFilesInParallel(",
+                "files,",
+                ")",
+                ": await formatFilesSerially(",
+                "files,",
+                "pipeline,",
+                "dryRun,",
+                "file => console.log(file)",
+                ");",
+                "}",
+            ].join("\n");
+            const expected = [
+                "function format(parallel: boolean) {",
+                "    const result = parallel",
+                "        ? await formatFilesInParallel(",
+                "            files,",
+                "        )",
+                "        : await formatFilesSerially(",
+                "            files,",
+                "            pipeline,",
+                "            dryRun,",
+                "            file => console.log(file)",
+                "        );",
+                "}",
+            ].join("\n");
+            const cfg = {codeStyle: {enabled: true, indentStyle: "space", indentWidth: 4}} as CoreConfig;
+
+            expect(runWith(input, "test.ts", cfg)).toBe(expected);
+        });
+
         it("collapses brackets opened on the same line into a single indent level", () => {
             // `describe("x", () => {` opens both `(` and `{` on one line; its body must indent one
             // level, not two. This is the common test/callback shape and must not double-indent.
@@ -859,7 +893,7 @@ describe("StructuralIndentationRule", () => {
             expect(result).toBe(input);
         });
 
-        it("is idempotent when a line's closing brackets close openers at different indents", () => {
+    it("is idempotent when a line's closing brackets close openers at different indents", () => {
             // `    ));` closes `sortObjectKeys(` (indent 1) and `onObject(` (indent 0). The leftmost
             // closer owns the line, so it must settle at indent 1 and stay there — the inner closer
             // must not drag it to indent 0 on alternating passes (a non-idempotent oscillation).
@@ -872,7 +906,92 @@ describe("StructuralIndentationRule", () => {
 
             const once = run(input, "test.ts");
             expect(once).toBe(input);
-            expect(run(once, "test.ts")).toBe(once);
-        });
+        expect(run(once, "test.ts")).toBe(once);
     });
+
+    it("covers continuation-token and comment helper boundaries", () => {
+        const container = new Container();
+        container.singleton<CoreConfig>(config);
+        const rule = new StructuralIndentationRule(container) as StructuralIndentationRule & {
+            isIdentifierStart: (char: string | undefined) => boolean;
+            startsTernaryBranch: (content: string) => boolean;
+            startsWithContinuationToken: (content: string) => boolean;
+            isBracelessControlHeader: (prev: string) => boolean;
+            endsWithContinuationOperator: (prev: string) => boolean;
+            isContinuationLine: (prev: string | null, content: string) => boolean;
+            startsMethodChainDot: (content: string) => boolean;
+        };
+
+        expect(rule.isIdentifierStart(undefined)).toBe(false);
+        expect(rule.isIdentifierStart("_")).toBe(true);
+        expect(rule.isIdentifierStart("1")).toBe(false);
+        expect(rule.startsTernaryBranch("? value")).toBe(true);
+        expect(rule.startsTernaryBranch("?.value")).toBe(false);
+        expect(rule.startsTernaryBranch(": value")).toBe(true);
+        expect(rule.startsTernaryBranch("?: value")).toBe(false);
+        expect(rule.startsWithContinuationToken("| value")).toBe(true);
+        expect(rule.startsWithContinuationToken("& value")).toBe(true);
+        expect(rule.startsWithContinuationToken("?? value")).toBe(true);
+        expect(rule.startsWithContinuationToken("+ value")).toBe(true);
+        expect(rule.startsWithContinuationToken("- value")).toBe(true);
+        expect(rule.startsWithContinuationToken(".next()")).toBe(true);
+        expect(rule.startsWithContinuationToken("...rest")).toBe(false);
+        expect(rule.isBracelessControlHeader("else")).toBe(true);
+        expect(rule.isBracelessControlHeader("do")).toBe(true);
+        expect(rule.isBracelessControlHeader("if (value)")).toBe(true);
+        expect(rule.isBracelessControlHeader("if (value) {")).toBe(false);
+        expect(rule.endsWithContinuationOperator("value &&")).toBe(true);
+        expect(rule.endsWithContinuationOperator("value ||")).toBe(true);
+        expect(rule.endsWithContinuationOperator("value ??")).toBe(true);
+        expect(rule.endsWithContinuationOperator("value =>")).toBe(true);
+        expect(rule.endsWithContinuationOperator("value +")).toBe(true);
+        expect(rule.endsWithContinuationOperator("value;")).toBe(false);
+        expect(rule.isContinuationLine(null, "value")).toBe(false);
+        expect(rule.isContinuationLine("value // comment", "next")).toBe(false);
+        expect(rule.startsMethodChainDot(".next")).toBe(true);
+        expect(rule.startsMethodChainDot(".5")).toBe(false);
+
+        const commentInput = "function f() {\n/*\ncode sample { }\n*/\nreturn 1;\n}";
+        expect(run(commentInput, "test.ts")).toContain("code sample { }");
+
+        const chainInput = [
+            "const result = source",
+            "  .filter(value => value && value.enabled)",
+            "  .map(value => value.name)",
+            "  .join(\",\");",
+            "const next = result;",
+        ].join("\n");
+        expect(run(chainInput, "test.ts")).toContain(".map(value => value.name)");
+
+        const compute = (rule as any).computeEmittedLevels.bind(rule) as (
+            source: string,
+            lines: string[],
+            protectedRanges: any[],
+            scanRanges: any[],
+            jsxMarkers: Map<number, number>,
+        ) => number[];
+        expect(compute(
+            "call(\n    value\n        .first()\n)\n    .second();\nconst done = true;",
+            ["call(", "    value", "        .first()", ")", "    .second();", "const done = true;"],
+            [],
+            [],
+            new Map(),
+        )).toEqual([0, 1, 2, 0, 1, 0]);
+
+        expect(compute(
+            "const result = call(\n    source\n        .map(value => (\n            value\n        )))\n    .filter(value => value);",
+            [
+                "const result = call(",
+                "    source",
+                "        .map(value => (",
+                "            value",
+                "        )))",
+                "    .filter(value => value);",
+            ],
+            [],
+            [],
+            new Map(),
+        )).toEqual([0, 1, 2, 3, 2, 3]);
+    });
+});
 });

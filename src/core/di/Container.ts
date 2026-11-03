@@ -30,6 +30,10 @@ export class Container {
         this.singletons.clear();
     }
 
+    private normalizeGenericTypeName(typeName: string): string {
+        return typeName.replace(/\{\s+/g, "{").replace(/\s+\}/g, "}").trim();
+    }
+
     /** Extract generic type name from call stack */
     private extractGenericTypeName(): string {
         const stack = new Error().stack;
@@ -59,7 +63,7 @@ export class Container {
                     // Extract the generic type from the resolve call
                     const typeMatch = callLine.match(/\.resolve<([^>]+)>\(\)/);
                     if (typeMatch && typeMatch[1]) {
-                        return typeMatch[1].trim();
+                        return this.normalizeGenericTypeName(typeMatch[1]);
                     }
                 } catch (error) {
                     // Continue to next line if file read fails
@@ -99,7 +103,7 @@ export class Container {
                     // Extract the generic type from the singleton call
                     const typeMatch = callLine.match(/\.singleton<([^>]+)>\(/);
                     if (typeMatch && typeMatch[1]) {
-                        return typeMatch[1].trim();
+                        return this.normalizeGenericTypeName(typeMatch[1]);
                     }
                 } catch (error) {
                     // Continue to next line if file read fails

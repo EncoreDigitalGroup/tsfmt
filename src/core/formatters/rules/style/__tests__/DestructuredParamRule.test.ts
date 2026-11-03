@@ -147,4 +147,51 @@ describe("DestructuredParamRule", () => {
 
         expect(run(input)).toBe(expected);
     });
+
+    it("visits function expressions, arrows, methods, constructors, and bodyless arrows", () => {
+        const input = [
+            "const expression = function({",
+            "    first,",
+            "}: Props) { return first; };",
+            "const arrow = ({",
+            "    second,",
+            "}: Props) => { return second; };",
+            "const expressionArrow = ({",
+            "    third,",
+            "}: Props) => third;",
+            "class Example {",
+            "    constructor({",
+            "        fourth,",
+            "    }: Props) {}",
+            "    method({",
+            "        fifth,",
+            "    }: Props) { return fifth; }",
+            "}",
+        ].join("\n");
+
+        const result = run(input);
+        expect(result).toContain("const expression = function(");
+        expect(result).toContain("const arrow = (");
+        expect(result).toContain("const expressionArrow = ({");
+        expect(result).toContain("constructor(");
+        expect(result).toContain("method(");
+    });
+
+    it("leaves an edit alone when the parameter-list opener cannot be found", () => {
+        const config = {codeStyle: {enabled: true, indentStyle: "space", indentWidth: 4}} as CoreConfig;
+        const container = new Container();
+        container.singleton<CoreConfig>(config);
+
+        const rule = new DestructuredParamRule(container) as DestructuredParamRule & {
+            collectEdit: (node: any, source: string, indentUnit: string, edits: unknown[]) => void;
+        };
+
+        const context = new FormatContext("function f({\n    value,\n}: Props) { return value; }", "test.ts");
+        const functionNode = context.sourceFile.getFunctions()[0];
+        const edits: unknown[] = [];
+
+        rule.collectEdit(context.sourceFile, context.getText(), "    ", edits);
+        rule.collectEdit(functionNode, "x" + context.getText(), "    ", edits);
+        expect(edits).toHaveLength(0);
+    });
 });

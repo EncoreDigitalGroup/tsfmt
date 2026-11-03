@@ -1,0 +1,42 @@
+[
+    {
+        "path": "package.json",
+        "type": "file"
+    },
+    {
+        "path": "src",
+        "type": "directory"
+    },
+    {
+        "path": "src/bom.ts",
+        "type": "file"
+    },
+    {
+        "path": "src/component.jsx",
+        "type": "file"
+    },
+    {
+        "path": "src/component.tsx",
+        "type": "file"
+    },
+    {
+        "path": "src/cycle-a.ts",
+        "type": "file"
+    },
+    {
+        "path": "src/cycle-b.ts",
+        "type": "file"
+    },
+    {
+        "path": "src/helper.js",
+        "type": "file"
+    },
+    {
+        "path": "src/source-corpus.ts",
+        "type": "file"
+    },
+    {
+        "path": "tsconfig.json",
+        "type": "file"
+    }
+]
