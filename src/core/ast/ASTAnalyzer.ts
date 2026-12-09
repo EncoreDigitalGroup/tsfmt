@@ -17,7 +17,7 @@ export class ASTAnalyzer {
      * Extracts all identifier references from a node
      * This is the core traversal function that recursively visits the AST
      */
-    static extractReferences(node: ts.Node, scopeFilter?: (name: string) => boolean): ReferenceInfo {
+    static extractReferences(node: ts.Node, scopeFilter?: (name: string) => boolean, identifierFilter?: (node: ts.Identifier) => boolean): ReferenceInfo {
         const identifiers = new Set<string>();
         const thisReferences = new Set<string>();
         const directCalls = new Set<string>();
@@ -37,7 +37,7 @@ export class ASTAnalyzer {
             // Handle direct identifier references
             if (ts.isIdentifier(currentNode)) {
                 const name = currentNode.text;
-                if (!scopeFilter || scopeFilter(name)) {
+                if ((!scopeFilter || scopeFilter(name)) && (!identifierFilter || identifierFilter(currentNode))) {
                     identifiers.add(name);
 
                     // Check if it's a call expression
@@ -102,7 +102,11 @@ export class ASTAnalyzer {
             return new Set();
         }
 
-        const refs = this.extractReferences(declaration, name => availableDeclarations.has(name));
+        const refs = this.extractReferences(
+            declaration,
+            name => availableDeclarations.has(name),
+            identifier => !(ts.isPropertyAssignment(identifier.parent) && identifier.parent.name === identifier)
+        );
 
         // For file declarations, we care about all identifiers
         // Exclude 'this' references as they don't apply at file level

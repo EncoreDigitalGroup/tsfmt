@@ -29,6 +29,37 @@ describe("FileDeclarationSortingRule", () => {
     }
 
     describe("applyToContext", () => {
+        it("keeps object spread dependencies before their consumers when property names match declarations", () => {
+            const input = `const none: RouteQueryRequirements = {
+    catalog: false,
+    sprints: false,
+    projects: false,
+    workflows: false,
+    workflowAutomations: false,
+};
+const catalog: RouteQueryRequirements = {...none, catalog: true};
+const catalogAndSprints: RouteQueryRequirements = {...catalog, sprints: true};
+const workflows: RouteQueryRequirements = {...none, workflows: true};
+const catalogAndWorkflows: RouteQueryRequirements = {...catalog, workflows: true};
+`;
+            const result = run(input, "file.ts", defaultConfig());
+
+            expect(result.indexOf("const none:")).toBeLessThan(result.indexOf("const catalog:"));
+            expect(result.indexOf("const none:")).toBeLessThan(result.indexOf("const workflows:"));
+            expect(result.indexOf("const catalog:")).toBeLessThan(result.indexOf("const catalogAndSprints:"));
+            expect(result.indexOf("const catalog:")).toBeLessThan(result.indexOf("const catalogAndWorkflows:"));
+            expect(run(result, "file.ts", defaultConfig())).toBe(result);
+        });
+
+        it("respects object shorthand, value, computed-key, and spread references", () => {
+            for (const initializer of ["{z}", "{value: z}", "{[z]: false}", "{...z}"]) {
+                const input = `const z = {a: false};\nconst a = ${initializer};\n`;
+                const result = run(input, "file.ts", defaultConfig());
+
+                expect(result.indexOf("const z")).toBeLessThan(result.indexOf("const a"));
+            }
+        });
+
         it("reorders top-level declarations according to the configured type order", () => {
             const input = `function helper() {
     return 1;
